@@ -73,15 +73,18 @@ export async function POST(req: Request) {
 
   // Specific concepts make better queries than a long title, so they go first.
   const multi = concepts.filter((c) => c.includes(' ') || c.includes('-'));
-  const wikiQueries = [topic, ...concepts].filter(Boolean).slice(0, 8);
+  const wikiQueries = [topic, ...concepts].filter(Boolean).slice(0, 9);
   const paperQueries = [...multi.slice(0, 3), topic || concepts[0]].filter(Boolean);
   // Words that say what the notebook is about, to drop Wikipedia hits on another sense of a word.
   const STOPW = new Set(['the', 'and', 'for', 'with', 'how', 'what', 'why', 'from', 'into', 'your', 'less', 'more', 'about', 'this', 'that']);
-  const context = new Set([topic, ...concepts].join(' ').toLowerCase().match(/[a-z]{4,}/g)?.filter((w) => !STOPW.has(w)) ?? []);
+  const context = new Set([topic, ...concepts].join(' ').toLowerCase().match(/[a-z]{5,}/g)?.filter((w) => !STOPW.has(w)) ?? []);
   const relevant = (w: WikiRef) => {
-    const own = new Set(w.query.toLowerCase().match(/[a-z]{4,}/g) ?? []);
+    if (w.query === topic) return true;
+    const own = new Set(w.query.toLowerCase().match(/[a-z]{5,}/g) ?? []);
     const text = `${w.title} ${w.description ?? ''} ${w.extract}`.toLowerCase();
-    return w.query === topic || [...context].some((c) => !own.has(c) && text.includes(c.slice(0, Math.max(5, c.length - 2))));
+    // Another concept or title word from the notebook must appear at the start of a word.
+    const cues = [...context].filter((c) => !own.has(c)).map((c) => c.slice(0, Math.max(5, c.length - 2)));
+    return cues.some((c) => new RegExp(`\\b${c}`).test(text));
   };
 
   const [wikiHits, paperHits] = await Promise.all([
