@@ -60,7 +60,7 @@ export function RefsView({ nb }: { nb: Notebook }) {
                 <a href={w.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-[16px] font-semibold tracking-[-0.02em] hover:underline">{w.title}<ExternalLink className="size-3.5 text-fog" /></a>
                 {w.description ? <p className="text-[12.5px] text-fog">{w.description}</p> : null}
                 <p className="mt-1.5 line-clamp-3 text-[13.5px] leading-snug text-mist">{w.extract}</p>
-                <button onClick={() => addAsSource(w)} className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-accent hover:underline"><Plus className="size-3" /> Add as a source</button>
+                <button onClick={() => addAsSource(w)} className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-foreground hover:underline"><Plus className="size-3" /> Add as a source</button>
               </div>
             </Card>
           ))}

@@ -1,43 +1,64 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter-tight/wght.css';
-@import '@fontsource/eb-garamond/400-italic.css';
-@import '@fontsource/eb-garamond/500-italic.css';
+@import 'tw-animate-css';
+@import '@fontsource-variable/outfit/wght.css';
 
-/* Paper, ink and one red. The canvas and surfaces follow Contoura Studio; the red is the
-   red of the guide "How to learn any skill faster and forget less". */
+/* Black and white. A light grey page, white cards, black ink. No other hue.
+   shadcn/ui token names first, then the app's own names mapped onto the same values. */
 @theme {
-  --color-canvas: #f4f3ef;
+  --color-background: #f3f3f3;
+  --color-foreground: #0a0a0a;
+  --color-card: #ffffff;
+  --color-card-foreground: #0a0a0a;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0a0a0a;
+  --color-primary: #0a0a0a;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #ededed;
+  --color-secondary-foreground: #0a0a0a;
+  --color-muted: #f1f1f1;
+  --color-muted-foreground: #6b6b6b;
+  --color-accent: #efefef;
+  --color-accent-foreground: #0a0a0a;
+  --color-destructive: #0a0a0a;
+  --color-border: #e6e6e6;
+  --color-input: #e2e2e2;
+  --color-ring: #0a0a0a;
+
+  --color-canvas: #f3f3f3;
   --color-surface: #ffffff;
-  --color-surface-2: #efede8;
-  --color-surface-3: #e5e2db;
-  --color-line: #e3e0d9;
-  --color-line-2: #cfcbc2;
-  --color-fog: #8c8981;
-  --color-mist: #5d5b55;
-  --color-ink: #0b0b0c;
-  --color-accent: #a8322d;
-  --color-accent-soft: #f6e4e1;
-  --color-ok: #1f6b4a;
-  --color-ok-soft: #e1efe7;
-  --color-warn: #9a5b12;
-  --color-warn-soft: #f6ecdc;
+  --color-surface-2: #f3f3f3;
+  --color-surface-3: #e8e8e8;
+  --color-line: #e6e6e6;
+  --color-line-2: #d2d2d2;
+  --color-fog: #8d8d8d;
+  --color-mist: #5f5f5f;
+  --color-ink: #0a0a0a;
+
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: 'Inter Tight Variable', var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'EB Garamond', ui-serif, Georgia, serif;
+  --font-display: 'Outfit Variable', var(--font-geist-sans), ui-sans-serif, sans-serif;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root { color-scheme: light; }
-html { background: var(--color-canvas); color: var(--color-ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; -webkit-tap-highlight-color: transparent; }
+html { background: var(--color-background); color: var(--color-foreground); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; -webkit-tap-highlight-color: transparent; }
 body { font-family: var(--font-sans); font-feature-settings: 'ss01', 'cv11'; }
-h1, h2, h3, .font-display { font-family: var(--font-display); font-feature-settings: 'cv11', 'ss03'; text-wrap: balance; }
-.serif-em { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: -0.01em; color: var(--color-accent); }
-::selection { background: var(--color-accent); color: #fff; }
+h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.03em; text-wrap: balance; }
+::selection { background: #0a0a0a; color: #fff; }
+*, ::before, ::after { border-color: var(--color-border); }
+:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
+button, [role='button'] { cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; }
 
-.soft-shadow { box-shadow: 0 1px 0 rgb(255 255 255 / .9) inset, 0 1px 2px rgb(11 11 12 / .06), 0 12px 32px -12px rgb(11 11 12 / .16), 0 40px 80px -40px rgb(11 11 12 / .18); }
-.btn-ink { background: linear-gradient(180deg, #2a2a2c, #0b0b0c); color: #fff; box-shadow: 0 1px 0 rgb(255 255 255 / .18) inset, 0 0 0 1px #0b0b0c, 0 8px 20px -8px rgb(11 11 12 / .55), 0 0 0 5px rgb(11 11 12 / .06); }
-.dot-grid { background-image: radial-gradient(circle at 1px 1px, rgb(11 11 12 / .08) 1px, transparent 0); background-size: 22px 22px; }
+/* Fine dots, like a sheet of graph paper. */
+.dot-grid { background-image: radial-gradient(rgb(0 0 0 / .07) 1px, transparent 1.2px); background-size: 20px 20px; }
+/* A black panel with vertical scan lines and grain, after the mono texture references. */
+.scan { position: relative; isolation: isolate; overflow: hidden; background: #0a0a0a; color: #fff; }
+.scan::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: .5;
+  background-image: repeating-linear-gradient(90deg, rgb(255 255 255 / .09) 0 1px, transparent 1px 7px), radial-gradient(120% 80% at 80% 10%, rgb(255 255 255 / .22), transparent 60%), radial-gradient(90% 70% at 10% 100%, rgb(255 255 255 / .12), transparent 60%); }
+.scan::after { content: ''; position: absolute; inset: 0; z-index: -1; opacity: .18; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.soft-shadow { box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 24px 60px -28px rgb(0 0 0 / .28); }
 .mask-fade-b { mask-image: linear-gradient(180deg, #000 55%, transparent); }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -52,13 +73,11 @@ h1, h2, h3, .font-display { font-family: var(--font-display); font-feature-setti
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .5s var(--ease-out-expo) both; }
 @keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
-.skeleton { background: linear-gradient(90deg, var(--color-surface-2), var(--color-surface-3), var(--color-surface-2)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
-
-/* Readable long text in the guide and answers. */
+.skeleton { background: linear-gradient(90deg, #ececec, #e2e2e2, #ececec); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 .prose-study p { line-height: 1.65; }
 .prose-study li { line-height: 1.55; }
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
-.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }

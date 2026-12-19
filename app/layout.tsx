@@ -3,6 +3,8 @@ import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 import { Nav } from '@/components/Nav';
 import { Toaster } from '@/components/Toast';
+import { Footer } from '@/components/Footer';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -14,16 +16,19 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'Study Lab', statusBarStyle: 'default' },
 };
 
-export const viewport: Viewport = { themeColor: '#f4f3ef', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: '#f3f3f3', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body className="min-h-dvh overflow-x-clip">
-        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-[14px] focus:text-canvas">Skip to content</a>
-        <Nav />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1120px] px-4 pt-24 pb-32 outline-none sm:px-6 md:pb-20">{children}</main>
-        <Toaster />
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-foreground focus:px-4 focus:py-2 focus:text-[14px] focus:text-white">Skip to content</a>
+        <TooltipProvider delayDuration={200}>
+          <Nav />
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1120px] px-4 pt-20 pb-12 outline-none sm:px-6 sm:pt-24 md:pb-16">{children}</main>
+          <Footer />
+          <Toaster />
+        </TooltipProvider>
       </body>
     </html>
   );

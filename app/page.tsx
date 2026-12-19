@@ -1,189 +1,259 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { ArrowRight, BrainCircuit, CalendarClock, FileText, Flame, Plus, Shuffle, Target } from 'lucide-react';
-import { Button, Card, Eyebrow, Meter, Pill } from '@/components/ui';
-import { NewNotebook, useSampleNotebook } from '@/components/NewNotebook';
+import { ArrowRight, ArrowUpRight, BookOpenText, BrainCircuit, CalendarClock, FileText, Flame, MessageSquareQuote, Plus, Search, Shuffle, Target } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Ring } from '@/components/ui';
+import { useSampleNotebook } from '@/components/NewNotebook';
+import { openNewNotebook } from '@/components/Nav';
 import { useAllCards, useLog, useNotebooks } from '@/components/hooks';
 import { forecast, isDue, TARGET_ACCURACY, today } from '@/lib/srs';
 import { streak } from '@/lib/store';
-import type { Card as CardT, Notebook } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import type { Card as CardT, Notebook, ReviewLog } from '@/lib/types';
 
 export default function Home() {
   const notebooks = useNotebooks();
   const cards = useAllCards();
-  const [open, setOpen] = useState(false);
   const sample = useSampleNotebook();
-  if (!notebooks) return <div className="skeleton h-[420px] rounded-[32px]" />;
-  return (
-    <>
-      {notebooks.length ? <Dashboard notebooks={notebooks} cards={cards ?? []} onNew={() => setOpen(true)} /> : <Landing onNew={() => setOpen(true)} onSample={sample} />}
-      <NewNotebook open={open} onClose={() => setOpen(false)} />
-    </>
-  );
+  if (!notebooks) return <div className="skeleton h-[480px] rounded-[32px]" />;
+  return notebooks.length ? <Dashboard notebooks={notebooks} cards={cards ?? []} /> : <Landing onSample={sample} />;
 }
+
+const panel = 'rounded-[28px] border border-border/70 bg-card shadow-[0_1px_2px_rgb(0_0_0/.04),0_10px_30px_-18px_rgb(0_0_0/.16)]';
 
 /* ---------------- First visit ---------------- */
 
-function Landing({ onNew, onSample }: { onNew: () => void; onSample: () => void }) {
+function Landing({ onSample }: { onSample: () => void }) {
   return (
     <div className="rise">
-      <section className="relative overflow-hidden rounded-[32px] bg-surface-2 px-5 pt-14 pb-36 text-center sm:px-10 sm:pt-20 sm:pb-44">
-        <Lines />
-        <a href="https://x.com/0x_TIMii" target="_blank" rel="noreferrer" className="relative inline-flex items-center gap-2 rounded-full bg-surface py-1 pr-3.5 pl-1 text-[12.5px] font-medium shadow-[0_1px_2px_rgba(11,11,12,.08)]">
-          <span className="rounded-full bg-accent px-2.5 py-0.5 text-white">New</span> Built on the guide 1.3K people liked
-        </a>
-        <h1 className="relative mx-auto mt-6 max-w-[820px] text-[44px] leading-[0.98] font-semibold tracking-[-0.05em] sm:text-[76px]">
-          Learn faster and <span className="serif-em text-[1.08em]">forget less</span>
-        </h1>
-        <p className="relative mx-auto mt-5 max-w-[520px] text-[16px] leading-relaxed text-mist sm:text-[17px]">
-          Drop in a PDF or your notes. Get a study guide, flashcards and a practice test, then review them on the schedule the research says works.
-        </p>
-        <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Button size="lg" onClick={onNew}><Plus className="size-4" /> Add a PDF</Button>
-          <Button size="lg" variant="line" onClick={onSample}>Try it with the guide <ArrowRight className="size-4" /></Button>
+      <section className="grid items-center gap-10 pt-4 md:grid-cols-[1.05fr_1fr] md:pt-10">
+        <div>
+          <Badge variant="outline" className="gap-1.5 bg-card px-3 py-1 text-[12px]"><span className="size-1.5 rounded-full bg-foreground" /> Free and open source</Badge>
+          <h1 className="mt-5 font-display text-[46px] leading-[0.95] font-semibold tracking-[-0.05em] sm:text-[72px]">
+            Learn faster.<br /><span className="text-muted-foreground/60">Forget less.</span>
+          </h1>
+          <p className="mt-5 max-w-[460px] text-[16px] leading-relaxed text-muted-foreground sm:text-[17px]">
+            Drop in a PDF or your notes. Get a study guide, flashcards and a practice test, then review them on the schedule the research says works.
+          </p>
+          <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
+            <Button size="lg" onClick={openNewNotebook}><Plus /> Add a PDF</Button>
+            <Button size="lg" variant="outline" onClick={onSample}>Try it with the guide <ArrowRight /></Button>
+          </div>
+          <p className="mt-4 text-[12.5px] text-muted-foreground">No account. Your files stay on your device.</p>
         </div>
-        <p className="relative mt-4 text-[12.5px] text-fog">No account. Your files stay in your browser.</p>
+        <Preview />
       </section>
 
-      <Card className="soft-shadow relative z-10 mx-auto -mt-24 grid max-w-[880px] divide-line sm:-mt-28 sm:grid-cols-3 sm:divide-x">
-        {[
-          { icon: BrainCircuit, title: 'Recall before you review', text: 'Every card asks you to answer before you flip. Testing beat rereading 61% to 40% a week later.' },
-          { icon: CalendarClock, title: 'Gaps that grow', text: 'Right three times in the first session, then 1 day, 6 days and wider. A miss resets the gap.' },
-          { icon: Shuffle, title: 'Mixed and hard enough', text: 'Reviews mix topics and track your score against an 85% target, so practice stays hard but winnable.' },
-        ].map((f) => (
-          <div key={f.title} className="flex flex-col items-center px-6 py-7 text-center">
-            <span className="grid size-11 place-items-center rounded-full border border-line"><f.icon className="size-[18px]" strokeWidth={1.7} /></span>
-            <h3 className="mt-3 text-[15px] font-semibold tracking-[-0.02em]">{f.title}</h3>
-            <p className="mt-1.5 text-[13.5px] leading-relaxed text-mist">{f.text}</p>
+      <section className="mt-20 sm:mt-28">
+        <p className="text-[13px] font-medium text-muted-foreground">Why it works</p>
+        <h2 className="mt-2 max-w-xl font-display text-[34px] leading-[1.02] font-semibold sm:text-[46px]">Built on what controlled studies show about memory.</h2>
+        <div className="mt-8 grid gap-3 md:grid-cols-3 md:grid-rows-2">
+          <div className="scan flex flex-col justify-between rounded-[28px] p-6 md:row-span-2 md:p-8">
+            <BrainCircuit className="size-6" />
+            <div className="mt-16">
+              <p className="font-display text-[64px] leading-none font-semibold tracking-[-0.05em]">61%<span className="text-white/35"> vs 40%</span></p>
+              <p className="mt-3 text-[17px] font-semibold">Recall before you review</p>
+              <p className="mt-1.5 max-w-xs text-[14px] leading-relaxed text-white/60">A week later, students who tested themselves remembered far more than those who reread four times. Every card asks for your answer first.</p>
+            </div>
           </div>
-        ))}
-      </Card>
-
-      <section className="mt-20 grid gap-4 md:grid-cols-[1.1fr_1fr]">
-        <div>
-          <Eyebrow>What you get</Eyebrow>
-          <h2 className="mt-2 text-[34px] leading-[1.02] font-semibold tracking-[-0.045em] sm:text-[44px]">One PDF in. <span className="text-fog">A full study set out.</span></h2>
-          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-mist">Like NotebookLM, but built to make it stick. Everything you make goes into a review queue that follows the 20 rules in the guide.</p>
-          <div className="mt-6 flex gap-2"><Button onClick={onNew}>Start a notebook</Button><Link href="/method"><Button variant="soft">Read the method</Button></Link></div>
+          <Feature icon={CalendarClock} title="Gaps that grow" text="Right three times in the first session, then 1 day, 6 days and wider. A miss resets the gap.">
+            <div className="mt-5 flex items-end gap-1.5">
+              {[1, 6, 15, 38, 94].map((d, i) => (
+                <div key={d} className="flex flex-1 flex-col items-center gap-1.5">
+                  <div className="w-full rounded-lg bg-foreground" style={{ height: 10 + i * 12, opacity: 0.25 + i * 0.18 }} />
+                  <span className="text-[11px] text-muted-foreground tabular-nums">{d}d</span>
+                </div>
+              ))}
+            </div>
+          </Feature>
+          <Feature icon={Target} title="Hard but winnable" text="Each session tracks your first try score against an 85% target.">
+            <div className="mt-5 flex items-center gap-4"><Ring value={0.85} size={70} /><p className="text-[13px] leading-snug text-muted-foreground">Miss about one in six. Near perfect means it is too easy.</p></div>
+          </Feature>
+          <Feature icon={Shuffle} title="Mixed practice" text="Reviews mix notebooks and topics, so you learn to tell similar ideas apart." />
+          <Feature icon={BookOpenText} title="Sources you can trust" text="Ask questions with cited passages, plus Wikipedia and research papers for every key idea." />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+      </section>
+
+      <section className="mt-20 sm:mt-28">
+        <div className="grid gap-3 sm:grid-cols-3">
           {[
-            ['Study guide', 'Overview, key points, concepts, why questions and the ideas easy to confuse.'],
-            ['Flashcards', 'Question, fill the gap and why cards, typed answers checked for you.'],
-            ['Practice tests', 'Mixed multiple choice and short answers with the reason behind each one.'],
-            ['Ask your sources', 'Answers that cite the passage they come from.'],
-            ['Blank page recall', 'Write what you remember, see what you missed.'],
-            ['References', 'Wikipedia and research papers on each key concept.'],
-          ].map(([t, d], i) => (
-            <Card key={t} className={i === 0 ? 'bg-ink text-white border-ink p-4' : 'p-4'}>
-              <p className="text-[14px] font-semibold tracking-[-0.02em]">{t}</p>
-              <p className={i === 0 ? 'mt-1 text-[12.5px] leading-snug text-white/70' : 'mt-1 text-[12.5px] leading-snug text-mist'}>{d}</p>
-            </Card>
+            ['01', 'Add what you need to learn', 'PDFs, lecture notes or a Wikipedia article. Read on your device.'],
+            ['02', 'Get a full study set', 'A study guide, flashcards and a practice test in one tap.'],
+            ['03', 'Review a little each day', 'The app picks what is due. Most sessions take a few minutes.'],
+          ].map(([n, t, d]) => (
+            <div key={n} className={cn(panel, 'p-6')}>
+              <span className="font-mono text-[12px] text-muted-foreground">{n}</span>
+              <p className="mt-6 font-display text-[19px] font-semibold tracking-[-0.025em]">{t}</p>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">{d}</p>
+            </div>
           ))}
         </div>
-      </section>
-
-      <section className="mt-20 rounded-[32px] border border-line bg-surface px-6 py-12 text-center sm:px-12">
-        <p className="font-serif text-[15px] tracking-[0.2em] text-accent uppercase">Rule</p>
-        <p className="mx-auto mt-3 max-w-2xl font-serif text-[28px] leading-tight font-medium italic sm:text-[36px]">Recall it, space it, mix it, and judge it by a test taken days later.</p>
-        <p className="mt-4 text-[13px] text-fog">From <a className="underline decoration-line-2 underline-offset-4 hover:text-ink" href="https://x.com/0x_TIMii" target="_blank" rel="noreferrer">How to learn any skill faster and forget less</a> by @0x_TIMii</p>
+        <div className="mt-8 flex flex-col items-center gap-3 text-center">
+          <Button size="lg" onClick={openNewNotebook}><Plus /> Start a notebook</Button>
+          <Link href="/method" className="text-[14px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Read the 20 rules behind it</Link>
+        </div>
       </section>
     </div>
   );
 }
 
-function Lines() {
+function Feature({ icon: Icon, title, text, children }: { icon: typeof Target; title: string; text: string; children?: React.ReactNode }) {
   return (
-    <svg className="pointer-events-none absolute inset-x-0 top-[46%] hidden h-[260px] w-full text-line-2 sm:block" viewBox="0 0 1200 260" preserveAspectRatio="none" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden>
-      <path d="M0 40 H170 a70 70 0 0 1 70 70 V260" />
-      <path d="M1200 40 H1030 a70 70 0 0 0 -70 70 V260" />
-      <circle cx="70" cy="40" r="6" fill="var(--color-surface-2)" /><circle cx="240" cy="150" r="6" fill="var(--color-surface-2)" />
-      <circle cx="1130" cy="40" r="6" fill="var(--color-surface-2)" /><circle cx="960" cy="150" r="6" fill="var(--color-surface-2)" />
-    </svg>
+    <div className={cn(panel, 'flex flex-col p-6')}>
+      <span className="grid size-10 place-items-center rounded-full bg-muted"><Icon className="size-[18px]" strokeWidth={1.8} /></span>
+      <p className="mt-5 text-[16px] font-semibold tracking-[-0.015em]">{title}</p>
+      <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{text}</p>
+      {children}
+    </div>
+  );
+}
+
+/** A static preview of the app, drawn with the app's own pieces. */
+function Preview() {
+  return (
+    <div className="relative mx-auto w-full max-w-[420px]">
+      <div className="dot-grid absolute -inset-6 -z-10 rounded-[40px] mask-fade-b" />
+      <div className={cn(panel, 'p-6')}>
+        <p className="text-[12px] text-muted-foreground">Today</p>
+        <div className="mt-1 flex items-center justify-between gap-4">
+          <div>
+            <p className="font-display text-[34px] font-semibold tracking-[-0.04em]">16/20 <span className="text-[18px] text-muted-foreground">cards</span></p>
+            <p className="mt-1 text-[13px] text-muted-foreground">Right on the first try: 84%</p>
+            <span className="mt-4 inline-flex h-9 items-center rounded-full bg-foreground px-4 text-[13px] font-medium text-white">Review</span>
+          </div>
+          <div className="flex flex-col gap-3"><Ring value={0.8} size={62} /><Ring value={0.84} size={62} /></div>
+        </div>
+      </div>
+      <div className={cn(panel, 'relative z-10 -mt-3 ml-6 -rotate-[1.5deg] p-6 sm:ml-10')}>
+        <div className="flex items-center justify-between"><p className="text-[12px] text-muted-foreground">Flashcard</p><span className="flex gap-1">{[1, 1, 0].map((x, i) => <span key={i} className={cn('size-2 rounded-full', x ? 'bg-foreground' : 'bg-muted')} />)}</span></div>
+        <p className="mt-3 text-[16px] leading-snug font-semibold">Splitting practice into sessions separated by time is called _____.</p>
+        <div className="mt-4 grid grid-cols-4 gap-1.5 text-center text-[11.5px]">
+          {['Missed', 'Hard', 'Good', 'Easy'].map((g) => <span key={g} className={cn('rounded-xl border py-2', g === 'Good' ? 'border-foreground font-semibold' : 'text-muted-foreground')}>{g}</span>)}
+        </div>
+      </div>
+    </div>
   );
 }
 
 /* ---------------- Returning ---------------- */
 
-function Dashboard({ notebooks, cards, onNew }: { notebooks: Notebook[]; cards: CardT[]; onNew: () => void }) {
+function Dashboard({ notebooks, cards }: { notebooks: Notebook[]; cards: CardT[] }) {
   const log = useLog() ?? [];
+  const [q, setQ] = useState('');
   const d = today();
   const due = cards.filter((c) => isDue(c, d)).length;
   const fresh = cards.filter((c) => c.srs.state === 'new').length;
+  const learned = cards.filter((c) => c.srs.state === 'review').length;
+  const doneToday = log.filter((l) => l.firstTry && today(new Date(l.at)) === d).length;
   const week = log.filter((l) => l.firstTry && l.at > Date.now() - 7 * 86400000);
   const acc = week.length ? week.filter((l) => l.correct).length / week.length : 0;
   const fc = useMemo(() => forecast(cards, 7), [cards]);
-  const max = Math.max(1, ...fc);
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const shown = notebooks.filter((n) => n.title.toLowerCase().includes(q.toLowerCase()));
+  const goal = doneToday + due + Math.min(fresh, 20);
 
   return (
     <div className="rise">
-      <section className="relative overflow-hidden rounded-[32px] bg-surface-2 px-5 py-8 sm:px-10 sm:py-12">
-        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <div>
-            <Eyebrow>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</Eyebrow>
-            <h1 className="mt-2 text-[38px] leading-[1] font-semibold tracking-[-0.05em] sm:text-[56px]">{hello}.</h1>
-            <p className="mt-3 max-w-md text-[15px] text-mist">
-              {due ? <>You have <b className="text-ink">{due} card{due === 1 ? '' : 's'}</b> due. Review them before anything new, the steepest loss comes first.</>
-                : fresh ? <>Nothing is due. You have <b className="text-ink">{fresh} new card{fresh === 1 ? '' : 's'}</b> ready to learn.</>
-                : 'Nothing is due today. Add a source or come back tomorrow.'}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Link href="/review"><Button size="lg">{due ? `Review ${due}` : fresh ? 'Learn new cards' : 'Open review'} <ArrowRight className="size-4" /></Button></Link>
-            <Button size="lg" variant="line" onClick={onNew} aria-label="New notebook"><Plus className="size-4" /><span className="max-sm:hidden">New notebook</span></Button>
-          </div>
-        </div>
+      <p className="text-[14px] text-muted-foreground">Welcome back</p>
+      <h1 className="font-display text-[34px] leading-tight font-semibold tracking-[-0.045em] sm:text-[44px]">{hello}</h1>
 
-        <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat icon={Layers2} label="Due today" value={due} />
-          <Stat icon={Flame} label="Day streak" value={streak(log)} />
-          <Card className="p-4">
-            <div className="flex items-center justify-between text-[12.5px] text-mist"><span className="flex items-center gap-1.5"><Target className="size-3.5" /> Accuracy</span><span className="text-fog">7 days</span></div>
-            <p className="mt-1.5 font-display text-[30px] font-semibold tracking-[-0.04em] tabular-nums">{week.length ? `${Math.round(acc * 100)}%` : '–'}</p>
-            <Meter className="mt-2" value={acc} target={TARGET_ACCURACY} />
-          </Card>
-          <Card className="p-4">
-            <p className="text-[12.5px] text-mist">Next 7 days</p>
-            <div className="mt-3 flex h-[52px] items-end gap-1.5">
-              {fc.map((n, i) => (
-                <div key={i} className="flex flex-1 flex-col items-center gap-1">
-                  <div className={i === 0 ? 'w-full rounded-md bg-accent' : 'w-full rounded-md bg-ink/80'} style={{ height: `${Math.max(3, (n / max) * 40)}px` }} title={`${n} due`} />
-                  <span className="text-[9.5px] text-fog">{i === 0 ? 'T' : new Date(Date.now() + i * 86400000).toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
+      <label className="mt-5 flex h-12 items-center gap-2.5 rounded-full border border-border/70 bg-card px-5 shadow-[0_1px_2px_rgb(0_0_0/.04)] md:max-w-md">
+        <Search className="size-4 text-muted-foreground" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notebooks" className="w-full bg-transparent text-[15px] outline-none placeholder:text-muted-foreground" />
+      </label>
+
+      <div className="mt-5 grid gap-3 lg:grid-cols-[1.2fr_1fr]">
+        <div className={cn(panel, 'flex items-center justify-between gap-5 p-6 sm:p-7')}>
+          <div>
+            <p className="text-[13px] text-muted-foreground">Today&apos;s goal</p>
+            <p className="mt-1 font-display text-[38px] leading-none font-semibold tracking-[-0.045em] tabular-nums">{doneToday}/{Math.max(goal, doneToday)} <span className="text-[18px] text-muted-foreground">cards</span></p>
+            <p className="mt-2.5 max-w-[240px] text-[13.5px] leading-snug text-muted-foreground">
+              {due ? `${due} due now. Review them first, the steepest loss comes first.` : fresh ? `Nothing due. ${Math.min(fresh, 20)} new cards are ready.` : 'All done for today. Come back tomorrow.'}
+            </p>
+            <Button asChild className="mt-5"><Link href="/review">{due ? 'Start review' : fresh ? 'Learn new cards' : 'Open review'} <ArrowRight /></Link></Button>
+          </div>
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col items-center gap-1"><Ring value={week.length ? acc : 0} size={78} label={week.length ? undefined : '–'} /><span className="text-[11px] text-muted-foreground">Accuracy</span></div>
+            <div className="flex flex-col items-center gap-1"><Ring value={cards.length ? learned / cards.length : 0} size={78} /><span className="text-[11px] text-muted-foreground">Learned</span></div>
+          </div>
         </div>
-      </section>
+        <Activity log={log} />
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-3">
+        <Stat icon={Flame} label="Day streak" value={streak(log)} />
+        <Stat icon={Target} label="Target" value={`${Math.round(TARGET_ACCURACY * 100)}%`} />
+        <Stat icon={CalendarClock} label="Due this week" value={fc.reduce((a, b) => a + b, 0)} />
+      </div>
 
       <div className="mt-10 mb-4 flex items-end justify-between">
-        <h2 className="text-[24px] font-semibold tracking-[-0.04em]">Notebooks</h2>
-        <Button variant="ghost" size="sm" onClick={onNew}><Plus className="size-3.5" /> New</Button>
+        <h2 className="font-display text-[24px] font-semibold tracking-[-0.035em]">Your notebooks</h2>
+        <Button variant="ghost" size="sm" onClick={openNewNotebook}><Plus /> New</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {notebooks.map((n) => <NotebookCard key={n.id} nb={n} cards={cards.filter((c) => c.notebookId === n.id)} />)}
-        <button onClick={onNew} className="dot-grid flex min-h-[176px] flex-col items-center justify-center gap-2 rounded-[24px] border border-dashed border-line-2 text-mist transition hover:border-ink/40 hover:text-ink">
-          <span className="grid size-10 place-items-center rounded-full bg-surface shadow-[0_1px_2px_rgba(11,11,12,.1)]"><Plus className="size-4" /></span>
-          <span className="text-[14px] font-medium">New notebook</span>
-        </button>
+        {shown.map((n) => <NotebookCard key={n.id} nb={n} cards={cards.filter((c) => c.notebookId === n.id)} />)}
+        {!q ? (
+          <button onClick={openNewNotebook} className="dot-grid flex min-h-[168px] flex-col items-center justify-center gap-2 rounded-[28px] border border-dashed border-line-2 text-muted-foreground transition hover:border-foreground/40 hover:text-foreground">
+            <span className="grid size-11 place-items-center rounded-full bg-foreground text-white"><Plus className="size-5" /></span>
+            <span className="text-[14px] font-medium">New notebook</span>
+          </button>
+        ) : null}
       </div>
     </div>
   );
 }
 
-function Layers2(props: React.SVGProps<SVGSVGElement>) {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}><rect x="4" y="7" width="13" height="13" rx="2" /><path d="M8 4h10a2 2 0 0 1 2 2v10" /></svg>;
+function Stat({ icon: Icon, label, value }: { icon: typeof Flame; label: string; value: number | string }) {
+  return (
+    <div className={cn(panel, 'p-4 sm:p-5')}>
+      <Icon className="size-4 text-muted-foreground" />
+      <p className="mt-3 font-display text-[26px] leading-none font-semibold tracking-[-0.04em] tabular-nums sm:text-[30px]">{value}</p>
+      <p className="mt-1.5 text-[12px] text-muted-foreground">{label}</p>
+    </div>
+  );
 }
 
-function Stat({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: number }) {
+/** Reviews per day for the last 7 days, drawn as a smooth line like the reference chart. */
+function Activity({ log }: { log: ReviewLog[] }) {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const dt = new Date(); dt.setDate(dt.getDate() - (6 - i));
+    const key = today(dt);
+    return { label: dt.toLocaleDateString(undefined, { weekday: 'short' }), n: log.filter((l) => today(new Date(l.at)) === key).length };
+  });
+  const max = Math.max(4, ...days.map((x) => x.n));
+  const W = 320, H = 120;
+  const pts = days.map((x, i) => [12 + (i * (W - 24)) / 6, H - 14 - (x.n / max) * (H - 34)] as const);
+  const path = pts.reduce((acc, [x, y], i) => {
+    if (!i) return `M${x},${y}`;
+    const [px, py] = pts[i - 1];
+    const cx = (px + x) / 2;
+    return `${acc} C${cx},${py} ${cx},${y} ${x},${y}`;
+  }, '');
+  const peak = days.reduce((b, x, i) => (x.n > days[b].n ? i : b), 6);
+  const total = days.reduce((a, x) => a + x.n, 0);
   return (
-    <Card className="p-4">
-      <p className="flex items-center gap-1.5 text-[12.5px] text-mist"><Icon className="size-3.5" /> {label}</p>
-      <p className="mt-1.5 font-display text-[30px] font-semibold tracking-[-0.04em] tabular-nums">{value}</p>
-    </Card>
+    <div className={cn(panel, 'p-6 sm:p-7')}>
+      <div className="flex items-center justify-between">
+        <div><p className="text-[13px] text-muted-foreground">Activity</p><p className="font-display text-[20px] font-semibold tracking-[-0.03em]">{total} answers this week</p></div>
+        <Badge variant="muted">7 days</Badge>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-4 w-full" aria-label="Answers per day this week">
+        {pts.map(([x], i) => <line key={i} x1={x} x2={x} y1={8} y2={H - 14} stroke="#e9e9e9" strokeDasharray="2 4" />)}
+        <path d={path} fill="none" stroke="#0a0a0a" strokeWidth={2.5} strokeLinecap="round" />
+        {days[peak].n ? (
+          <g transform={`translate(${pts[peak][0]},${pts[peak][1]})`}>
+            <circle r={5} fill="#0a0a0a" stroke="#fff" strokeWidth={2} />
+            <rect x={-22} y={-34} width={44} height={22} rx={8} fill="#0a0a0a" />
+            <text y={-19} textAnchor="middle" fill="#fff" fontSize={11} fontWeight={600}>{days[peak].n}</text>
+          </g>
+        ) : null}
+      </svg>
+      <div className="mt-1 flex justify-between px-1 text-[11px] text-muted-foreground">{days.map((x, i) => <span key={i}>{x.label}</span>)}</div>
+    </div>
   );
 }
 
@@ -193,16 +263,16 @@ function NotebookCard({ nb, cards }: { nb: Notebook; cards: CardT[] }) {
   const learned = cards.filter((c) => c.srs.state === 'review').length;
   const pages = nb.sources.reduce((a, s) => a + (s.pages ?? 0), 0);
   return (
-    <Link href={`/n/${nb.id}`} className="group flex min-h-[176px] flex-col rounded-[24px] border border-line bg-surface p-5 transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-24px_rgba(11,11,12,.35)]">
+    <Link href={`/n/${nb.id}`} className={cn(panel, 'group flex min-h-[168px] flex-col p-5 transition hover:-translate-y-0.5')}>
       <div className="flex items-start justify-between gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl text-white" style={{ background: `oklch(0.42 0.09 ${nb.hue})` }}><FileText className="size-[18px]" strokeWidth={1.8} /></span>
-        {due ? <Pill tone="accent">{due} due</Pill> : cards.length ? <Pill>{learned}/{cards.length} learned</Pill> : <Pill>No cards yet</Pill>}
+        <span className="grid size-10 place-items-center rounded-2xl bg-muted"><FileText className="size-[18px]" strokeWidth={1.8} /></span>
+        <Ring value={cards.length ? learned / cards.length : 0} size={48} stroke={5} />
       </div>
-      <h3 className="mt-4 line-clamp-2 text-[17px] leading-snug font-semibold tracking-[-0.025em]">{nb.title}</h3>
-      <p className="mt-auto pt-3 text-[12.5px] text-fog">
-        {nb.sources.length} source{nb.sources.length === 1 ? '' : 's'}{pages ? ` · ${pages} pages` : ''} · {cards.length} cards
-      </p>
-      <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-ink" style={{ width: `${cards.length ? (learned / cards.length) * 100 : 0}%` }} /></div>
+      <h3 className="mt-4 line-clamp-2 font-display text-[18px] leading-snug font-semibold tracking-[-0.025em]">{nb.title}</h3>
+      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+        <p className="text-[12.5px] text-muted-foreground">{nb.sources.length} source{nb.sources.length === 1 ? '' : 's'}{pages ? ` · ${pages} pages` : ''} · {cards.length} cards</p>
+        {due ? <Badge>{due} due</Badge> : <ArrowUpRight className="size-4 text-muted-foreground transition group-hover:text-foreground" />}
+      </div>
     </Link>
   );
 }

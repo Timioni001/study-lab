@@ -87,9 +87,9 @@ export function CardsView({ nb, cards }: { nb: Notebook; cards: CardT[] }) {
 
 function State({ c }: { c: CardT }) {
   if (c.srs.state === 'new') return <span className="text-[12px] text-fog">New</span>;
-  if (c.srs.state !== 'review') return <span className="text-[12px] text-accent">Learning</span>;
+  if (c.srs.state !== 'review') return <span className="text-[12px] text-foreground">Learning</span>;
   const d = daysBetween(today(), c.srs.due);
-  return <span className={clsx('text-[12px]', d <= 0 ? 'text-accent' : 'text-fog')}>{d <= 0 ? 'Due' : d === 1 ? 'Tomorrow' : `In ${d} days`}</span>;
+  return <span className={clsx('text-[12px]', d <= 0 ? 'text-foreground' : 'text-fog')}>{d <= 0 ? 'Due' : d === 1 ? 'Tomorrow' : `In ${d} days`}</span>;
 }
 
 function EditCard({ nb, card, onClose }: { nb: Notebook; card: CardT | 'new' | null; onClose: () => void }) {

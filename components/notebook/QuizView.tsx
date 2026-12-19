@@ -88,8 +88,8 @@ function Question({ item, result, onAnswer, onNext }: { item: QuizItem; result?:
               <button key={k} disabled={!!result} onClick={() => onAnswer({ correct: right, given: o })}
                 className={clsx('flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-left text-[15px] transition',
                   !result && 'border-line bg-surface hover:border-ink/40',
-                  result && right && 'border-ok/30 bg-ok-soft text-ok',
-                  result && picked && !right && 'border-accent/30 bg-accent-soft text-accent',
+                  result && right && 'border-foreground bg-foreground text-white text-foreground',
+                  result && picked && !right && 'border-foreground/15 bg-muted text-foreground',
                   result && !picked && !right && 'border-line text-fog')}>
                 <span className="grid size-7 shrink-0 place-items-center rounded-full border border-current/25 text-[12px] font-semibold">{result && right ? <Check className="size-3.5" /> : result && picked ? <X className="size-3.5" /> : String.fromCharCode(65 + k)}</span>
                 {o}
@@ -112,7 +112,7 @@ function Question({ item, result, onAnswer, onNext }: { item: QuizItem; result?:
       )}
       {result ? (
         <div className="rise mt-5 rounded-2xl bg-surface-2 p-4">
-          <p className={clsx('text-[14px] font-semibold', result.correct ? 'text-ok' : 'text-accent')}>{result.correct ? 'Right.' : item.kind === 'short' ? `The answer: ${item.answer}` : 'Not this time.'}</p>
+          <p className={clsx('text-[14px] font-semibold', result.correct ? 'text-foreground' : 'text-foreground')}>{result.correct ? 'Right.' : item.kind === 'short' ? `The answer: ${item.answer}` : 'Not this time.'}</p>
           {result.feedback ? <p className="mt-1 text-[14px] text-mist">{result.feedback}</p> : null}
           {item.why ? <p className="mt-1.5 text-[14px] leading-relaxed text-ink/85">{item.why}</p> : null}
           <div className="mt-4 flex justify-end"><Button onClick={onNext}>Next</Button></div>

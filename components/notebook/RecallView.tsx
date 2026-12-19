@@ -28,7 +28,7 @@ export function RecallView({ nb }: { nb: Notebook }) {
           <Meter className="mt-4" value={hit / points.length} />
           <p className="mt-4 text-[14.5px] leading-relaxed">{res.next}</p>
           {res.errors.length ? (
-            <div className="mt-4 rounded-2xl bg-accent-soft p-4 text-[13.5px] text-accent">
+            <div className="mt-4 rounded-2xl bg-muted p-4 text-[13.5px] text-foreground">
               <p className="font-semibold">Check these against the source</p>
               <ul className="mt-1 list-disc pl-4">{res.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
             </div>
@@ -46,7 +46,7 @@ export function RecallView({ nb }: { nb: Notebook }) {
           <ul className="mt-3 space-y-2.5">
             {points.map((p, i) => (
               <li key={i} className={clsx('flex gap-3 text-[14px] leading-snug', !res.covered[i] && 'text-mist')}>
-                <span className={clsx('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full', res.covered[i] ? 'bg-ok-soft text-ok' : 'bg-accent-soft text-accent')}>{res.covered[i] ? <Check className="size-3" /> : <X className="size-3" />}</span>
+                <span className={clsx('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full', res.covered[i] ? 'bg-foreground text-white' : 'bg-muted text-foreground')}>{res.covered[i] ? <Check className="size-3" /> : <X className="size-3" />}</span>
                 {p}
               </li>
             ))}

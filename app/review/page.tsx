@@ -16,10 +16,10 @@ export default function Page() {
 }
 
 const GRADES: { g: Grade; label: string; key: string; tone: string }[] = [
-  { g: 0, label: 'Missed', key: '1', tone: 'text-accent' },
-  { g: 3, label: 'Hard', key: '2', tone: 'text-warn' },
+  { g: 0, label: 'Missed', key: '1', tone: 'text-foreground' },
+  { g: 3, label: 'Hard', key: '2', tone: 'text-muted-foreground' },
   { g: 4, label: 'Good', key: '3', tone: 'text-ink' },
-  { g: 5, label: 'Easy', key: '4', tone: 'text-ok' },
+  { g: 5, label: 'Easy', key: '4', tone: 'text-foreground' },
 ];
 
 function gapLabel(days: number) {
@@ -143,7 +143,7 @@ function Review() {
     const adv = accuracyAdvice(acc, first.n);
     return (
       <Card className="rise soft-shadow mx-auto max-w-2xl p-6 text-center sm:p-10">
-        <span className="mx-auto grid size-12 place-items-center rounded-full bg-ok-soft text-ok"><Check className="size-5" /></span>
+        <span className="mx-auto grid size-12 place-items-center rounded-full bg-foreground text-white text-foreground"><Check className="size-5" /></span>
         <h1 className="mt-4 text-[34px] font-semibold tracking-[-0.045em]">Session done</h1>
         <p className="mt-1 text-[14.5px] text-mist">{done} card{done === 1 ? '' : 's'} reviewed</p>
         <div className="mx-auto mt-6 max-w-sm text-left">
@@ -186,7 +186,7 @@ function Review() {
             <p className="text-[15px] leading-snug text-mist">{card.front}</p>
             <p className="mt-4 text-[20px] leading-snug font-semibold tracking-[-0.02em] sm:text-[22px]">{card.back}</p>
             {typed.trim() ? (
-              <div className={clsx('mt-5 rounded-2xl px-4 py-3 text-[14px]', verdict === 'correct' ? 'bg-ok-soft text-ok' : verdict === 'partly' ? 'bg-warn-soft text-warn' : verdict === 'wrong' ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-mist')}>
+              <div className={clsx('mt-5 rounded-2xl px-4 py-3 text-[14px]', verdict === 'correct' ? 'bg-foreground text-white' : verdict === 'partly' ? 'bg-muted text-foreground' : verdict === 'wrong' ? 'bg-muted text-foreground' : 'bg-surface-2 text-mist')}>
                 <span className="font-semibold">{checking ? 'Checking…' : verdict === 'correct' ? 'Matches.' : verdict === 'partly' ? 'Partly there.' : verdict === 'wrong' ? 'Not quite.' : 'You wrote:'}</span> {typed}
                 {feedback ? <span className="mt-1 block text-[13px] opacity-90">{feedback}</span> : null}
               </div>
@@ -229,7 +229,7 @@ function Face({ children, className, nb, card, learning }: { children: React.Rea
           <span className="flex items-center gap-1" title={`Right ${card.srs.streak} of ${FIRST_SESSION_CRITERION} times this session`}>
             {Array.from({ length: FIRST_SESSION_CRITERION }, (_, i) => <span key={i} className={clsx('size-2 rounded-full', i < card.srs.streak ? 'bg-ink' : 'bg-surface-3')} />)}
           </span>
-        ) : card.srs.state === 'relearning' ? <span className="text-[11.5px] font-medium text-accent">Relearning</span> : null}
+        ) : card.srs.state === 'relearning' ? <span className="text-[11.5px] font-medium text-foreground">Relearning</span> : null}
       </div>
       <div className="flex flex-1 flex-col justify-center">{children}</div>
     </Card>

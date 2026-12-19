@@ -29,7 +29,7 @@ export function GuideView({ nb, building, onBuild }: { nb: Notebook; building: b
           <ol className="mt-4 space-y-3">
             {g.keyPoints.map((p, i) => (
               <li key={i} className="flex gap-4 text-[15px] leading-relaxed">
-                <span className="font-serif text-[18px] text-accent italic tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+                <span className="font-mono text-[12px] text-muted-foreground tabular-nums">{String(i + 1).padStart(2, '0')}</span>
                 <span>{p}</span>
               </li>
             ))}
@@ -38,7 +38,7 @@ export function GuideView({ nb, building, onBuild }: { nb: Notebook; building: b
 
         {g.sections.map((s, i) => (
           <Card key={i} className="p-6 sm:p-8">
-            <h3 className="text-[20px] font-semibold tracking-[-0.03em]"><span className="mr-2 font-serif font-normal text-accent italic">{String(i + 1).padStart(2, '0')}</span>{s.heading}</h3>
+            <h3 className="text-[20px] font-semibold tracking-[-0.03em]"><span className="mr-2 font-mono text-[0.7em] font-normal text-muted-foreground">{String(i + 1).padStart(2, '0')}</span>{s.heading}</h3>
             <ul className="prose-study mt-3 space-y-2 text-[15px] text-ink/90">
               {s.points.map((p, j) => <li key={j} className="relative pl-4 before:absolute before:top-[0.7em] before:left-0 before:size-1.5 before:rounded-full before:bg-line-2">{p}</li>)}
             </ul>
@@ -78,7 +78,7 @@ export function GuideView({ nb, building, onBuild }: { nb: Notebook; building: b
             <div className="mt-3 space-y-3">
               {g.confusions.map((c, i) => (
                 <div key={i} className="rounded-2xl bg-surface-2 p-3.5">
-                  <p className="text-[13.5px] font-semibold">{c.a} <span className="font-serif font-normal text-accent italic">vs</span> {c.b}</p>
+                  <p className="text-[13.5px] font-semibold">{c.a} <span className="font-mono text-[0.7em] font-normal text-muted-foreground">vs</span> {c.b}</p>
                   <p className="mt-1 text-[13px] leading-snug text-mist">{c.difference}</p>
                 </div>
               ))}
@@ -99,7 +99,7 @@ function Why({ q, a }: { q: string; a: string }) {
     <div className="py-3.5">
       <p className="text-[15px] font-medium">{q}</p>
       {open ? <p className="rise mt-2 text-[14.5px] leading-relaxed text-mist">{a}</p>
-        : <button onClick={() => setOpen(true)} className="mt-2 text-[13px] font-medium text-accent hover:underline">I have an answer, show me</button>}
+        : <button onClick={() => setOpen(true)} className="mt-2 text-[13px] font-medium text-foreground hover:underline">I have an answer, show me</button>}
     </div>
   );
 }

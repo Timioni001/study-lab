@@ -33,7 +33,7 @@ export default function Method() {
       <section className="rounded-[32px] bg-surface-2 px-5 py-12 text-center sm:px-10 sm:py-16">
         <p className="text-[11px] font-medium tracking-[0.16em] text-fog uppercase">The method</p>
         <h1 className="mx-auto mt-3 max-w-3xl text-[40px] leading-[1] font-semibold tracking-[-0.05em] sm:text-[64px]">
-          How to learn any skill <span className="serif-em">faster</span> and forget less
+          How to learn any skill <span className="text-muted-foreground/60">faster</span> and forget less
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-[15.5px] leading-relaxed text-mist">
           Study Lab is built on a guide by <a className="text-ink underline decoration-line-2 underline-offset-4" href="https://x.com/0x_TIMii" target="_blank" rel="noreferrer">@0x_TIMii</a> that sets out what controlled studies show about learning. These are its 20 rules and how the app puts each one to work.
@@ -44,9 +44,9 @@ export default function Method() {
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {RULES.map((x, i) => (
           <article key={x.t} className={i === RULES.length - 1 ? 'flex flex-col rounded-[24px] bg-ink p-6 text-white sm:col-span-2 lg:col-span-1' : 'flex flex-col rounded-[24px] border border-line bg-surface p-6'}>
-            <p className="font-serif text-[22px] text-accent italic tabular-nums">{String(i + 1).padStart(2, '0')}</p>
+            <p className="font-mono text-[13px] text-muted-foreground tabular-nums">{String(i + 1).padStart(2, '0')}</p>
             <h2 className="mt-1 text-[18px] font-semibold tracking-[-0.025em]">{x.t}</h2>
-            <p className={i === RULES.length - 1 ? 'mt-2 font-serif text-[19px] leading-snug italic' : 'mt-2 font-serif text-[17.5px] leading-snug italic'}>{x.r}</p>
+            <p className={i === RULES.length - 1 ? 'mt-2 font-display text-[19px] leading-snug font-semibold tracking-[-0.02em]' : 'mt-2 font-display text-[17px] leading-snug font-medium tracking-[-0.015em]'}>{x.r}</p>
             {x.app ? <div className="mt-auto pt-4"><p className="border-t border-dashed border-line pt-3 text-[13px] leading-snug text-mist">{x.app}</p></div> : null}
           </article>
         ))}

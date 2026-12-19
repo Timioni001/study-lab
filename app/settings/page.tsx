@@ -77,7 +77,7 @@ export default function SettingsPage() {
             catch (err) { toast(err instanceof Error ? err.message : 'That file could not be read.', 'warn'); }
             e.target.value = '';
           }} />
-          <Button variant="ghost" className="!text-accent" onClick={async () => { if (confirm('Delete every notebook, card and review? This cannot be undone.')) { await wipe(); toast('Everything was deleted.', 'ok'); } }}>Delete everything</Button>
+          <Button variant="ghost" className="!text-foreground" onClick={async () => { if (confirm('Delete every notebook, card and review? This cannot be undone.')) { await wipe(); toast('Everything was deleted.', 'ok'); } }}>Delete everything</Button>
         </div>
       </Card>
 
