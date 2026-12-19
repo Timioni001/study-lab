@@ -102,9 +102,14 @@ function Question({ item, result, onAnswer, onNext }: { item: QuizItem; result?:
           e.preventDefault();
           if (!text.trim() || result) return;
           setChecking(true);
-          const v = await gradeAnswer(item.q, item.answer, text);
-          setChecking(false);
-          onAnswer({ correct: v.verdict === 'correct', given: text, feedback: v.feedback ?? (v.verdict === 'partly' ? 'Close. Compare your words with the answer.' : undefined) });
+          try {
+            const v = await gradeAnswer(item.q, item.answer, text);
+            onAnswer({ correct: v.verdict === 'correct', given: text, feedback: v.feedback ?? (v.verdict === 'partly' ? 'Close. Compare your words with the answer.' : undefined) });
+          } catch {
+            onAnswer({ correct: false, given: text, feedback: 'Could not check that one. Compare your words with the answer.' });
+          } finally {
+            setChecking(false);
+          }
         }}>
           <input value={text} onChange={(e) => setText(e.target.value)} disabled={!!result} autoFocus placeholder="Type your answer" className="w-full rounded-2xl border border-line bg-surface px-4 py-3.5 text-[15px] outline-none focus:border-ink/40" />
           {!result ? <div className="mt-3 flex justify-between gap-2"><Button type="button" variant="ghost" onClick={() => onAnswer({ correct: false, given: '' })}>I do not know</Button><Button type="submit" disabled={!text.trim() || checking}>{checking ? <Spinner /> : null} Check</Button></div> : null}

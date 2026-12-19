@@ -13,6 +13,7 @@ export async function extractPdf(file: File, onProgress?: (done: number, total: 
   pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
   // Text only: no XFA forms. This PDF.js version no longer runs code built from font data.
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), enableXfa: false });
+  try {
   const doc = await task.promise;
   const out: string[] = [];
   const pages = Math.min(doc.numPages, MAX_PAGES);
@@ -45,9 +46,12 @@ export async function extractPdf(file: File, onProgress?: (done: number, total: 
     const firstLine = out.join('\n').split('\n').map((l) => l.trim()).find((l) => l.length > 3 && l.length < 120);
     title = metaTitle && !/^(untitled|microsoft word)/i.test(metaTitle) ? metaTitle : firstLine ?? title;
   }
-  await task.destroy();
   const text = out.join('\n\n').replace(/[ \t]+/g, ' ').slice(0, MAX_CHARS);
   return { title: title.slice(0, 120), text, pages: doc.numPages, kind: 'pdf' };
+  } finally {
+    // Free the PDF worker even when reading fails part way.
+    await task.destroy().catch(() => {});
+  }
 }
 
 export async function extractFile(file: File, onProgress?: (done: number, total: number) => void): Promise<Extracted> {

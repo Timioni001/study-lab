@@ -25,6 +25,8 @@ export function sameOrigin(req: Request): boolean {
   const site = req.headers.get('sec-fetch-site');
   if (site && site !== 'same-origin') return false;
   const origin = req.headers.get('origin');
+  // Browsers always send one of these on our POST calls. A POST with neither is a script, so refuse it.
+  if (!site && !origin && req.method !== 'GET') return false;
   if (origin) {
     try { if (new URL(origin).host !== new URL(req.url).host && new URL(origin).host !== req.headers.get('host')) return false; } catch { return false; }
   }

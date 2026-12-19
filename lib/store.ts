@@ -147,8 +147,16 @@ function cleanNotebook(n: unknown): Notebook | null {
 
 function cleanCards(list: unknown, notebookId: string): Card[] {
   if (!Array.isArray(list)) return [];
-  return list.filter((c) => c && isStr(c.id) && isStr(c.front) && isStr(c.back) && c.srs && typeof c.srs === 'object')
-    .map((c) => ({ ...c, notebookId })) as Card[];
+  const states = new Set(['new', 'learning', 'review', 'relearning']);
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  return list.filter((c) => c && isStr(c.id) && isStr(c.front) && isStr(c.back))
+    .map((c) => {
+      const r = c.srs ?? {};
+      // A card with a broken schedule is kept but starts fresh, so it still shows up in review.
+      const ok = states.has(r.state) && isStr(r.due) && day.test(r.due) && isNum(r.interval) && r.interval >= 0
+        && isNum(r.ef) && r.ef >= 1.3 && r.ef <= 5 && isNum(r.reps) && isNum(r.lapses) && isNum(r.streak);
+      return { ...c, notebookId, srs: ok ? r : newSrs(today()) };
+    }) as Card[];
 }
 
 export async function importAll(b: Backup): Promise<number> {

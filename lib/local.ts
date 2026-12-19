@@ -282,12 +282,16 @@ export function matchScore(given: string, expected: string): number {
   const g = norm(given);
   const e = norm(expected);
   if (!g) return 0;
-  if (g === e || e.includes(g) && g.length >= Math.min(4, e.length) || g.includes(e)) return 1;
+  if (g === e) return 1;
+  // The whole expected phrase inside a longer answer counts, but only as whole words, never a fragment.
+  if (` ${g} `.includes(` ${e} `)) return 1;
   const ew = new Set(e.split(' ').filter((w) => (w.length > 2 || /\d/.test(w)) && !STOP.has(w)));
   if (!ew.size) return 0;
   const gw = new Set(g.split(' '));
   let hit = 0;
-  for (const w of ew) if (gw.has(w) || [...gw].some((x) => x.length > 3 && (w.startsWith(x) || x.startsWith(w)))) hit++;
+  // A near match allows plurals and small endings (delusion / delusions), not a cut-off word (delu).
+  const near = (x: string, w: string) => x.length > 3 && Math.abs(x.length - w.length) <= 2 && (w.startsWith(x) || x.startsWith(w));
+  for (const w of ew) if (gw.has(w) || [...gw].some((x) => near(x, w))) hit++;
   return hit / ew.size;
 }
 
