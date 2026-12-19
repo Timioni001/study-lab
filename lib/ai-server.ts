@@ -1,0 +1,85 @@
+// Server side model calls. Free keys only: Google AI Studio (Gemini) or Groq.
+// Keys come from env vars, or from the user's own key sent in a header from Settings.
+import 'server-only';
+
+export interface Keys { gemini?: string; groq?: string }
+
+export function serverKeys(): Keys {
+  return { gemini: process.env.GEMINI_API_KEY || undefined, groq: process.env.GROQ_API_KEY || undefined };
+}
+
+export function keysFrom(req: Request): Keys {
+  const env = serverKeys();
+  const userGemini = req.headers.get('x-gemini-key') || undefined;
+  const userGroq = req.headers.get('x-groq-key') || undefined;
+  return { gemini: userGemini || env.gemini, groq: userGroq || env.groq };
+}
+
+export class ModelError extends Error {
+  constructor(message: string, public status = 502) { super(message); }
+}
+
+const GEMINI_MODELS = () => [process.env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'].filter(Boolean) as string[];
+const GROQ_MODELS = () => [process.env.GROQ_MODEL, 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile'].filter(Boolean) as string[];
+
+/** Text limits per provider. Groq's free tier allows far fewer tokens per minute. */
+export function charLimit(keys: Keys): number {
+  return keys.gemini ? 90_000 : 20_000;
+}
+
+async function gemini(key: string, system: string, user: string): Promise<string> {
+  let last = '';
+  for (const model of [...new Set(GEMINI_MODELS())]) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
+      }),
+    });
+    if (res.status === 404 || res.status === 400 && (await res.clone().text()).includes('not found')) { last = `${model} not available`; continue; }
+    if (res.status === 429) throw new ModelError('The free AI quota is used up for now. Try again in a minute, or switch to the built-in generator.', 429);
+    if (res.status === 401 || res.status === 403) throw new ModelError('The Gemini key was refused. Check it in Settings.', 401);
+    if (!res.ok) { last = `${model}: ${res.status}`; continue; }
+    const data = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+    if (text) return text;
+    last = `${model}: empty answer`;
+  }
+  throw new ModelError(`Gemini did not answer (${last}).`);
+}
+
+async function groq(key: string, system: string, user: string): Promise<string> {
+  let last = '';
+  for (const model of [...new Set(GROQ_MODELS())]) {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model, temperature: 0.4, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+    });
+    if (res.status === 404 || res.status === 400 && (await res.clone().text()).includes('model')) { last = `${model} not available`; continue; }
+    if (res.status === 429) throw new ModelError('The free AI quota is used up for now. Try again in a minute, or switch to the built-in generator.', 429);
+    if (res.status === 401) throw new ModelError('The Groq key was refused. Check it in Settings.', 401);
+    if (!res.ok) { last = `${model}: ${res.status}`; continue; }
+    const data = await res.json() as { choices?: { message?: { content?: string } }[] };
+    const text = data.choices?.[0]?.message?.content ?? '';
+    if (text) return text;
+    last = `${model}: empty answer`;
+  }
+  throw new ModelError(`Groq did not answer (${last}).`);
+}
+
+export async function completeJson<T>(keys: Keys, system: string, user: string): Promise<T> {
+  const raw = keys.gemini ? await gemini(keys.gemini, system, user) : keys.groq ? await groq(keys.groq, system, user) : null;
+  if (raw === null) throw new ModelError('No AI key is set.', 400);
+  const body = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '');
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    const m = body.match(/\{[\s\S]*\}/);
+    if (m) return JSON.parse(m[0]) as T;
+    throw new ModelError('The AI answer was not valid JSON. Try again.');
+  }
+}

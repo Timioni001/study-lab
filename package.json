@@ -1,0 +1,39 @@
+{
+  "name": "study-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turn PDFs and notes into flashcards, study guides and quizzes, then review them on a schedule that follows the research on learning.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "node scripts/copy-pdf-worker.mjs && next dev",
+    "build": "node scripts/copy-pdf-worker.mjs && next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types lib/*.test.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter-tight": "^5.3.1",
+    "@fontsource/eb-garamond": "^5.3.1",
+    "clsx": "^2.1.1",
+    "geist": "^1.10.0",
+    "idb-keyval": "^6.3.0",
+    "lucide-react": "^1.94.0",
+    "next": "^16.5.3",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
+  }
+}

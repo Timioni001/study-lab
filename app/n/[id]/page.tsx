@@ -1,0 +1,146 @@
+'use client';
+import Link from 'next/link';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { clsx } from 'clsx';
+import { ArrowLeft, ArrowRight, Check, MoreHorizontal, Trash2 } from 'lucide-react';
+import { useCards, useNotebook } from '@/components/hooks';
+import { Button, Empty, Pill, Spinner } from '@/components/ui';
+import { toast } from '@/components/Toast';
+import { GuideView } from '@/components/notebook/GuideView';
+import { CardsView } from '@/components/notebook/CardsView';
+import { QuizView } from '@/components/notebook/QuizView';
+import { RecallView } from '@/components/notebook/RecallView';
+import { AskView } from '@/components/notebook/AskView';
+import { RefsView } from '@/components/notebook/RefsView';
+import { SourcesView } from '@/components/notebook/SourcesView';
+import { buildStudySet, type Step } from '@/lib/build';
+import { deleteNotebook, saveNotebook } from '@/lib/store';
+import { isDue, today } from '@/lib/srs';
+
+const TABS = [
+  { id: 'guide', label: 'Study guide' },
+  { id: 'cards', label: 'Flashcards' },
+  { id: 'quiz', label: 'Practice test' },
+  { id: 'recall', label: 'Blank page' },
+  { id: 'ask', label: 'Ask' },
+  { id: 'refs', label: 'References' },
+  { id: 'sources', label: 'Sources' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
+
+export default function Page() {
+  return <Suspense fallback={<div className="skeleton h-64 rounded-[32px]" />}><NotebookPage /></Suspense>;
+}
+
+function NotebookPage() {
+  const { id } = useParams<{ id: string }>();
+  const search = useSearchParams();
+  const router = useRouter();
+  const nb = useNotebook(id);
+  const cards = useCards(id) ?? [];
+  const [tab, setTab] = useState<TabId>('guide');
+  const [step, setStep] = useState<Step | null>(null);
+  const [menu, setMenu] = useState(false);
+  const started = useRef(false);
+
+  async function build() {
+    if (started.current) return;
+    started.current = true;
+    await buildStudySet(id, (s, note) => {
+      if (s === 'done') { setStep(null); toast(note ?? 'Your study set is ready. Start with the flashcards.', note ? 'warn' : 'ok'); }
+      else setStep(s);
+    });
+    started.current = false;
+  }
+
+  useEffect(() => {
+    if (nb && search.get('build') === '1' && !nb.guide && !started.current) {
+      router.replace(`/n/${id}`);
+      build();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nb, search]);
+
+  if (nb === undefined) return <div className="skeleton h-64 rounded-[32px]" />;
+  if (nb === null) return <Empty title="Notebook not found" text="It may have been deleted, or it was made in another browser."><Link href="/"><Button>Back to library</Button></Link></Empty>;
+
+  const due = cards.filter((c) => isDue(c, today())).length;
+  const fresh = cards.filter((c) => c.srs.state === 'new').length;
+
+  return (
+    <div className="rise">
+      <div className="mb-5 flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-1.5 text-[13.5px] text-mist hover:text-ink"><ArrowLeft className="size-4" /> Library</Link>
+        <div className="relative">
+          <Button variant="ghost" size="sm" onClick={() => setMenu((m) => !m)} aria-label="More"><MoreHorizontal className="size-4" /></Button>
+          {menu ? (
+            <div className="absolute right-0 z-20 mt-1 w-48 rounded-2xl border border-line bg-surface p-1 shadow-[0_18px_40px_-20px_rgba(11,11,12,.35)]">
+              <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13.5px] text-accent hover:bg-accent-soft"
+                onClick={async () => { if (confirm(`Delete "${nb.title}" and its ${cards.length} cards? This cannot be undone.`)) { await deleteNotebook(nb.id); router.push('/'); } }}>
+                <Trash2 className="size-4" /> Delete notebook
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <header className="rounded-[32px] bg-surface-2 px-5 py-7 sm:px-9 sm:py-9">
+        <div className="flex flex-wrap items-center gap-2">
+          <Pill>{nb.sources.length} source{nb.sources.length === 1 ? '' : 's'}</Pill>
+          <Pill>{cards.length} cards</Pill>
+          {nb.guide ? <Pill tone={nb.guide.engine === 'ai' ? 'ok' : 'plain'}>{nb.guide.engine === 'ai' ? 'AI study set' : 'Built-in generator'}</Pill> : null}
+        </div>
+        <input
+          defaultValue={nb.title}
+          onBlur={(e) => e.target.value.trim() && e.target.value !== nb.title && saveNotebook({ ...nb, title: e.target.value.trim() })}
+          className="mt-3 w-full bg-transparent font-display text-[32px] leading-[1.05] font-semibold tracking-[-0.045em] outline-none sm:text-[46px]"
+          aria-label="Notebook title"
+        />
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Link href={`/review?nb=${nb.id}`}><Button size="lg" disabled={!cards.length}>{due ? `Review ${due} due` : fresh ? `Learn ${Math.min(fresh, 20)} new cards` : 'Review'} <ArrowRight className="size-4" /></Button></Link>
+          <Button size="lg" variant="line" onClick={() => setTab('recall')}>Blank page recall</Button>
+          <label className="flex items-center gap-2 rounded-full border border-line-2 bg-surface px-4 py-2 text-[13.5px] text-mist" title="Gaps stay under about a third of the time left, so the last review lands before your date.">
+            Need it by
+            <input type="date" value={nb.examDate ?? ''} min={today()} onChange={(e) => saveNotebook({ ...nb, examDate: e.target.value || undefined })} className="bg-transparent text-ink outline-none" />
+          </label>
+        </div>
+      </header>
+
+      {step ? <BuildProgress step={step} /> : null}
+
+      <div className="no-scrollbar sticky top-[68px] z-30 -mx-4 mt-5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="inline-flex gap-1 rounded-full border border-line bg-surface/85 p-1 backdrop-blur-xl">
+          {TABS.map((t) => (
+            <button key={t.id} onClick={() => setTab(t.id)} className={clsx('rounded-full px-3.5 py-2 text-[13.5px] whitespace-nowrap transition', tab === t.id ? 'bg-ink text-white' : 'text-mist hover:text-ink')}>{t.label}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-6">
+        {tab === 'guide' && <GuideView nb={nb} building={!!step} onBuild={build} />}
+        {tab === 'cards' && <CardsView nb={nb} cards={cards} />}
+        {tab === 'quiz' && <QuizView nb={nb} />}
+        {tab === 'recall' && <RecallView nb={nb} />}
+        {tab === 'ask' && <AskView nb={nb} />}
+        {tab === 'refs' && <RefsView nb={nb} />}
+        {tab === 'sources' && <SourcesView nb={nb} />}
+      </div>
+    </div>
+  );
+}
+
+function BuildProgress({ step }: { step: Step }) {
+  const steps: { id: Step; label: string }[] = [{ id: 'guide', label: 'Study guide' }, { id: 'cards', label: 'Flashcards' }, { id: 'quiz', label: 'Practice test' }];
+  const at = steps.findIndex((s) => s.id === step);
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[20px] border border-line bg-surface px-5 py-4 text-[14px]">
+      <span className="font-medium">Building your study set</span>
+      {steps.map((s, i) => (
+        <span key={s.id} className={clsx('flex items-center gap-2', i > at ? 'text-fog' : 'text-ink')}>
+          {i < at ? <Check className="size-4 text-ok" /> : i === at ? <Spinner /> : <span className="size-4 rounded-full border border-line-2" />} {s.label}
+        </span>
+      ))}
+    </div>
+  );
+}

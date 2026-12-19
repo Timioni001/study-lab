@@ -1,0 +1,237 @@
+'use client';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { clsx } from 'clsx';
+import { ArrowLeft, Check, Moon, Shuffle } from 'lucide-react';
+import type { Card as CardT, Grade, Notebook, ReviewLog } from '@/lib/types';
+import { allCards, appendLog, getCards, getSettings, listNotebooks, updateCard } from '@/lib/store';
+import { accuracyAdvice, answer, daysBetween, interleave, isDue, TARGET_ACCURACY, today, FIRST_SESSION_CRITERION } from '@/lib/srs';
+import { gradeAnswer } from '@/lib/ai';
+import { matchScore } from '@/lib/local';
+import { Button, Card, Empty, Eyebrow, Meter, Spinner } from '@/components/ui';
+
+export default function Page() {
+  return <Suspense fallback={<div className="skeleton mx-auto h-[420px] max-w-2xl rounded-[32px]" />}><Review /></Suspense>;
+}
+
+const GRADES: { g: Grade; label: string; key: string; tone: string }[] = [
+  { g: 0, label: 'Missed', key: '1', tone: 'text-accent' },
+  { g: 3, label: 'Hard', key: '2', tone: 'text-warn' },
+  { g: 4, label: 'Good', key: '3', tone: 'text-ink' },
+  { g: 5, label: 'Easy', key: '4', tone: 'text-ok' },
+];
+
+function gapLabel(days: number) {
+  if (days <= 0) return 'again now';
+  if (days === 1) return '1 day';
+  if (days < 30) return `${days} days`;
+  if (days < 365) return `${Math.round(days / 30)} mo`;
+  return `${(days / 365).toFixed(1)} yr`;
+}
+
+function Review() {
+  const search = useSearchParams();
+  const only = search.get('nb');
+  const [queue, setQueue] = useState<CardT[] | null>(null);
+  const [books, setBooks] = useState<Record<string, Notebook>>({});
+  const [total, setTotal] = useState(0);
+  const [seen, setSeen] = useState<Set<string>>(new Set());
+  const [first, setFirst] = useState({ right: 0, n: 0 });
+  const [done, setDone] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [verdict, setVerdict] = useState<'correct' | 'partly' | 'wrong' | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [feedback, setFeedback] = useState<string>();
+  const log = useRef<ReviewLog[]>([]);
+
+  useEffect(() => {
+    (async () => {
+      const [nbs, s] = await Promise.all([listNotebooks(), getSettings()]);
+      const map = Object.fromEntries(nbs.map((n) => [n.id, n]));
+      const cards = only ? await getCards(only) : await allCards();
+      const d = today();
+      const due = cards.filter((c) => isDue(c, d) || c.srs.state === 'learning' || c.srs.state === 'relearning');
+      const fresh = cards.filter((c) => c.srs.state === 'new').slice(0, s.newPerDay);
+      // Due first (the steepest loss comes first), then new, each mixed across notebooks and topics.
+      const q = [...interleave(due), ...interleave(fresh)];
+      setBooks(map); setQueue(q); setTotal(q.length);
+    })();
+  }, [only]);
+
+  const card = queue?.[0];
+
+  const flush = useCallback(() => { appendLog(log.current); log.current = []; }, []);
+  useEffect(() => () => flush(), [flush]);
+
+  async function reveal() {
+    if (!card || flipped) return;
+    setFlipped(true);
+    if (typed.trim()) {
+      const quick = matchScore(typed, card.back);
+      if (quick >= 0.99) { setVerdict('correct'); return; }
+      if (card.type === 'cloze' || card.back.length < 40) { setVerdict(quick >= 0.6 ? 'partly' : 'wrong'); return; }
+      setChecking(true);
+      const v = await gradeAnswer(card.front, card.back, typed);
+      setChecking(false);
+      setVerdict(v.verdict);
+      setFeedback(v.feedback);
+    }
+  }
+
+  async function grade(g: Grade) {
+    if (!card || !queue) return;
+    const nb = books[card.notebookId];
+    const out = answer(card.srs, g, { examDate: nb?.examDate });
+    const next = { ...card, srs: out.srs };
+    await updateCard(next);
+    const firstTry = !seen.has(card.id);
+    if (firstTry) setFirst((f) => ({ right: f.right + (out.correct ? 1 : 0), n: f.n + 1 }));
+    setSeen((s) => new Set(s).add(card.id));
+    log.current.push({ at: Date.now(), cardId: card.id, notebookId: card.notebookId, correct: out.correct, grade: g, firstTry });
+    if (log.current.length >= 10) flush();
+    const rest = queue.slice(1);
+    if (out.again) {
+      // Bring it back after a few other cards, so the recall is real and not from short-term memory.
+      const at = Math.min(rest.length, out.correct ? 5 : 3);
+      rest.splice(at, 0, next);
+    } else setDone((d) => d + 1);
+    setQueue(rest);
+    setFlipped(false); setTyped(''); setVerdict(null); setFeedback(undefined);
+    if (!rest.length) flush();
+  }
+
+  const previews = useMemo(() => {
+    if (!card) return {} as Record<number, string>;
+    const nb = books[card.notebookId];
+    const o: Record<number, string> = {};
+    for (const { g } of GRADES) {
+      const r = answer(card.srs, g, { examDate: nb?.examDate });
+      o[g] = r.again ? (r.correct ? `${r.srs.streak}/${FIRST_SESSION_CRITERION}` : 'again now') : gapLabel(daysBetween(today(), r.srs.due));
+    }
+    return o;
+  }, [card, books]);
+
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'TEXTAREA' && e.key !== 'Enter') return;
+      if (!flipped && (e.key === 'Enter' && !e.shiftKey || e.key === ' ' && (e.target as HTMLElement)?.tagName !== 'TEXTAREA')) { e.preventDefault(); reveal(); return; }
+      if (flipped) {
+        const hit = GRADES.find((x) => x.key === e.key);
+        if (hit) { e.preventDefault(); grade(hit.g); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); grade(verdict === 'wrong' ? 0 : verdict === 'partly' ? 3 : 4); }
+      }
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  });
+
+  if (!queue) return <div className="skeleton mx-auto h-[420px] max-w-2xl rounded-[32px]" />;
+
+  if (!total) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <Empty title="Nothing to review" text="No cards are due and there are no new ones. Waiting is part of the method: the gap is what makes the next recall count.">
+          <Link href="/"><Button>Back to library</Button></Link>
+        </Empty>
+      </div>
+    );
+  }
+
+  if (!card) {
+    const acc = first.n ? first.right / first.n : 0;
+    const adv = accuracyAdvice(acc, first.n);
+    return (
+      <Card className="rise soft-shadow mx-auto max-w-2xl p-6 text-center sm:p-10">
+        <span className="mx-auto grid size-12 place-items-center rounded-full bg-ok-soft text-ok"><Check className="size-5" /></span>
+        <h1 className="mt-4 text-[34px] font-semibold tracking-[-0.045em]">Session done</h1>
+        <p className="mt-1 text-[14.5px] text-mist">{done} card{done === 1 ? '' : 's'} reviewed</p>
+        <div className="mx-auto mt-6 max-w-sm text-left">
+          <div className="flex justify-between text-[13px]"><span className="text-mist">Right on the first try</span><span className="font-semibold tabular-nums">{Math.round(acc * 100)}%</span></div>
+          <Meter className="mt-2" value={acc} target={TARGET_ACCURACY} />
+          <p className="mt-1 text-right text-[11.5px] text-fog">red mark: 85% target</p>
+        </div>
+        <p className="mx-auto mt-4 max-w-md text-[14.5px] leading-relaxed">{adv.text}</p>
+        <div className="mx-auto mt-6 flex max-w-md items-start gap-3 rounded-2xl bg-surface-2 p-4 text-left text-[13.5px] text-mist">
+          <Moon className="mt-0.5 size-4 shrink-0" /> A night of sleep after practice helps it stick. Your next reviews are already scheduled.
+        </div>
+        <div className="mt-6 flex justify-center gap-2"><Link href="/"><Button>Back to library</Button></Link></div>
+      </Card>
+    );
+  }
+
+  const nb = books[card.notebookId];
+  const progress = done / total;
+  const learning = card.srs.state === 'new' || card.srs.state === 'learning';
+  const acc = first.n ? first.right / first.n : 0;
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <Link href={only ? `/n/${only}` : '/'} className="flex items-center gap-1.5 text-[13.5px] text-mist hover:text-ink"><ArrowLeft className="size-4" /> End</Link>
+        <div className="flex items-center gap-3 text-[12.5px] text-mist">
+          {!only ? <span className="hidden items-center gap-1 sm:flex"><Shuffle className="size-3.5" /> Mixed</span> : null}
+          <span className="tabular-nums">{first.n ? `${Math.round(acc * 100)}% first try` : 'Answer before you flip'}</span>
+          <span className="tabular-nums">{queue.length} left</span>
+        </div>
+      </div>
+      <div className="mb-5 h-1 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-ink transition-[width] duration-500" style={{ width: `${progress * 100}%` }} /></div>
+
+      <div className="flip">
+        <div className={clsx('flip-inner grid min-h-[300px] sm:min-h-[340px]', flipped && 'is-flipped')}>
+          <Face className="flip-face [grid-area:1/1]" nb={nb} card={card} learning={learning}>
+            <p className="text-[21px] leading-snug font-semibold tracking-[-0.02em] sm:text-[24px]">{card.front}</p>
+          </Face>
+          <Face className="flip-face flip-back [grid-area:1/1]" nb={nb} card={card} learning={learning}>
+            <p className="text-[15px] leading-snug text-mist">{card.front}</p>
+            <p className="mt-4 text-[20px] leading-snug font-semibold tracking-[-0.02em] sm:text-[22px]">{card.back}</p>
+            {typed.trim() ? (
+              <div className={clsx('mt-5 rounded-2xl px-4 py-3 text-[14px]', verdict === 'correct' ? 'bg-ok-soft text-ok' : verdict === 'partly' ? 'bg-warn-soft text-warn' : verdict === 'wrong' ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-mist')}>
+                <span className="font-semibold">{checking ? 'Checking…' : verdict === 'correct' ? 'Matches.' : verdict === 'partly' ? 'Partly there.' : verdict === 'wrong' ? 'Not quite.' : 'You wrote:'}</span> {typed}
+                {feedback ? <span className="mt-1 block text-[13px] opacity-90">{feedback}</span> : null}
+              </div>
+            ) : null}
+          </Face>
+        </div>
+      </div>
+
+      {!flipped ? (
+        <div className="mt-4 space-y-3">
+          <textarea value={typed} onChange={(e) => setTyped(e.target.value)} rows={2} placeholder="Type your answer first (optional), then flip" className="w-full resize-none rounded-2xl border border-line bg-surface px-4 py-3 text-[15px] outline-none focus:border-ink/40" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); reveal(); } }} />
+          <Button size="lg" className="w-full" onClick={reveal}>Show answer <kbd className="ml-1 rounded border border-white/25 px-1.5 font-mono text-[10px] opacity-70 max-sm:hidden">Space</kbd></Button>
+        </div>
+      ) : (
+        <div className="mt-4 grid grid-cols-4 gap-2">
+          {GRADES.map((x) => {
+            const suggested = (verdict === 'correct' && x.g === 4) || (verdict === 'partly' && x.g === 3) || (verdict === 'wrong' && x.g === 0);
+            return (
+              <button key={x.g} onClick={() => grade(x.g)} disabled={checking}
+                className={clsx('flex flex-col items-center rounded-2xl border bg-surface px-2 py-3 transition active:scale-[.97] disabled:opacity-50', suggested ? 'border-ink shadow-[0_0_0_3px_rgba(11,11,12,.08)]' : 'border-line hover:border-ink/40')}>
+                <span className={clsx('text-[14.5px] font-semibold', x.tone)}>{x.label}</span>
+                <span className="mt-0.5 text-[11.5px] text-fog tabular-nums">{checking ? <Spinner className="size-3" /> : previews[x.g]}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <p className="mt-4 text-center text-[12px] text-fog max-sm:hidden">Keys: Space to flip, 1 to 4 to grade. Be honest: a miss now resets the gap and saves you later.</p>
+    </div>
+  );
+}
+
+function Face({ children, className, nb, card, learning }: { children: React.ReactNode; className?: string; nb?: Notebook; card: CardT; learning: boolean }) {
+  return (
+    <Card className={clsx('soft-shadow flex flex-col p-6 sm:p-8', className)}>
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <Eyebrow className="truncate">{nb?.title ?? 'Card'}{card.topic ? ` · ${card.topic}` : ''}</Eyebrow>
+        {learning ? (
+          <span className="flex items-center gap-1" title={`Right ${card.srs.streak} of ${FIRST_SESSION_CRITERION} times this session`}>
+            {Array.from({ length: FIRST_SESSION_CRITERION }, (_, i) => <span key={i} className={clsx('size-2 rounded-full', i < card.srs.streak ? 'bg-ink' : 'bg-surface-3')} />)}
+          </span>
+        ) : card.srs.state === 'relearning' ? <span className="text-[11.5px] font-medium text-accent">Relearning</span> : null}
+      </div>
+      <div className="flex flex-1 flex-col justify-center">{children}</div>
+    </Card>
+  );
+}
