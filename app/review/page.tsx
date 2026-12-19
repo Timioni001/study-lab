@@ -86,7 +86,7 @@ function Review() {
   }
 
   async function grade(g: Grade) {
-    if (!card || !queue || checking || gradingRef.current) return;
+    if (!card || !queue || checking || revealingRef.current || gradingRef.current) return;
     gradingRef.current = true;
     try {
       const nb = books[card.notebookId];
