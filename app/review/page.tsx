@@ -188,7 +188,7 @@ function Review() {
             {typed.trim() ? (
               <div className={clsx('mt-5 rounded-2xl px-4 py-3 text-[14px]', verdict === 'correct' ? 'bg-foreground text-white' : verdict === 'partly' ? 'bg-muted text-foreground' : verdict === 'wrong' ? 'bg-muted text-foreground' : 'bg-surface-2 text-mist')}>
                 <span className="font-semibold">{checking ? 'Checking…' : verdict === 'correct' ? 'Matches.' : verdict === 'partly' ? 'Partly there.' : verdict === 'wrong' ? 'Not quite.' : 'You wrote:'}</span> {typed}
-                {feedback ? <span className="mt-1 block text-[13px] opacity-90">{feedback}</span> : null}
+                {feedback && verdict !== 'correct' ? <span className="mt-1 block text-[13px] opacity-90">{feedback}</span> : null}
               </div>
             ) : null}
           </Face>
