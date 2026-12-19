@@ -234,7 +234,7 @@ export function localCards(text: string, n = 24): NewCard[] {
     const front = blank(hit.s, t.term);
     if (!front || front.split(' ').length < 9) continue;
     used.add(hit.i);
-    cards.push({ front: `Fill the gap: ${front}`, back: t.term, type: 'cloze', topic: cap(t.term.split(' ')[0]) });
+    cards.push({ front: `Fill the gap: ${front}`, back: t.term, type: 'cloze', topic: cap(t.term) });
   }
   // Numbers are easy to check and easy to forget.
   for (const r of ranked) {

@@ -115,13 +115,16 @@ function Review() {
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'TEXTAREA' && e.key !== 'Enter') return;
-      if (!flipped && (e.key === 'Enter' && !e.shiftKey || e.key === ' ' && (e.target as HTMLElement)?.tagName !== 'TEXTAREA')) { e.preventDefault(); reveal(); return; }
-      if (flipped) {
-        const hit = GRADES.find((x) => x.key === e.key);
-        if (hit) { e.preventDefault(); grade(hit.g); }
-        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); grade(verdict === 'wrong' ? 0 : verdict === 'partly' ? 3 : 4); }
+      const inBox = (e.target as HTMLElement)?.tagName === 'TEXTAREA';
+      if (inBox && e.key !== 'Enter') return;
+      if (!flipped) {
+        // Enter in the answer box, or Space anywhere else, flips the card.
+        if ((e.key === 'Enter' && !e.shiftKey) || (e.key === ' ' && !inBox)) { e.preventDefault(); reveal(); }
+        return;
       }
+      const hit = GRADES.find((x) => x.key === e.key);
+      if (hit) { e.preventDefault(); grade(hit.g); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); grade(verdict === 'wrong' ? 0 : verdict === 'partly' ? 3 : 4); }
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
@@ -198,7 +201,7 @@ function Review() {
 
       {!flipped ? (
         <div className="mt-4 space-y-3">
-          <textarea value={typed} onChange={(e) => setTyped(e.target.value)} rows={2} placeholder="Type your answer first (optional), then flip" className="w-full resize-none rounded-2xl border border-line bg-surface px-4 py-3 text-[15px] outline-none focus:border-ink/40" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); reveal(); } }} />
+          <textarea value={typed} onChange={(e) => setTyped(e.target.value)} rows={2} placeholder="Type your answer first (optional), then flip" className="w-full resize-none rounded-2xl border border-line bg-surface px-4 py-3 text-[15px] outline-none focus:border-ink/40" />
           <Button size="lg" className="w-full" onClick={reveal}>Show answer <kbd className="ml-1 rounded border border-white/25 px-1.5 font-mono text-[10px] opacity-70 max-sm:hidden">Space</kbd></Button>
         </div>
       ) : (
