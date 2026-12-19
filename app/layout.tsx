@@ -25,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-foreground focus:px-4 focus:py-2 focus:text-[14px] focus:text-white">Skip to content</a>
         <TooltipProvider delayDuration={200}>
           <Nav />
-          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1120px] px-4 pt-20 pb-12 outline-none sm:px-6 sm:pt-24 md:pb-16">{children}</main>
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1120px] px-4 pt-20 pb-32 outline-none sm:px-6 sm:pt-24 md:pb-16">{children}</main>
           <Footer />
           <Toaster />
         </TooltipProvider>
