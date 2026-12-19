@@ -225,8 +225,8 @@ function Activity({ log }: { log: ReviewLog[] }) {
     return { label: dt.toLocaleDateString(undefined, { weekday: 'short' }), n: log.filter((l) => today(new Date(l.at)) === key).length };
   });
   const max = Math.max(4, ...days.map((x) => x.n));
-  const W = 320, H = 120;
-  const pts = days.map((x, i) => [12 + (i * (W - 24)) / 6, H - 14 - (x.n / max) * (H - 34)] as const);
+  const W = 320, H = 132;
+  const pts = days.map((x, i) => [12 + (i * (W - 24)) / 6, H - 14 - (x.n / max) * (H - 56)] as const);
   const path = pts.reduce((acc, [x, y], i) => {
     if (!i) return `M${x},${y}`;
     const [px, py] = pts[i - 1];
@@ -245,10 +245,18 @@ function Activity({ log }: { log: ReviewLog[] }) {
         {pts.map(([x], i) => <line key={i} x1={x} x2={x} y1={8} y2={H - 14} stroke="#e9e9e9" strokeDasharray="2 4" />)}
         <path d={path} fill="none" stroke="#0a0a0a" strokeWidth={2.5} strokeLinecap="round" />
         {days[peak].n ? (
-          <g transform={`translate(${pts[peak][0]},${pts[peak][1]})`}>
-            <circle r={5} fill="#0a0a0a" stroke="#fff" strokeWidth={2} />
-            <rect x={-22} y={-34} width={44} height={22} rx={8} fill="#0a0a0a" />
-            <text y={-19} textAnchor="middle" fill="#fff" fontSize={11} fontWeight={600}>{days[peak].n}</text>
+          <g>
+            <circle cx={pts[peak][0]} cy={pts[peak][1]} r={5} fill="#0a0a0a" stroke="#fff" strokeWidth={2} />
+            {(() => {
+              const tx = Math.min(W - 24, Math.max(24, pts[peak][0]));
+              const ty = pts[peak][1] - 34;
+              return (
+                <g transform={`translate(${tx},${ty})`}>
+                  <rect x={-22} y={0} width={44} height={22} rx={8} fill="#0a0a0a" />
+                  <text y={15} textAnchor="middle" fill="#fff" fontSize={11} fontWeight={600}>{days[peak].n}</text>
+                </g>
+              );
+            })()}
           </g>
         ) : null}
       </svg>
