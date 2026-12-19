@@ -37,6 +37,7 @@ export async function POST(req: Request) {
     return NextResponse.json(data);
   } catch (e) {
     const status = e instanceof ModelError ? e.status : 500;
+    console.error('generate failed', body.kind, status, e instanceof Error ? e.message : e);
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Something went wrong.' }, { status });
   }
 }
