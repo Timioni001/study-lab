@@ -93,15 +93,23 @@ async function groq(key: string, system: string, user: string): Promise<string> 
   throw new ModelError(`Groq did not answer (${last}).`);
 }
 
-export async function completeJson<T>(keys: Keys, system: string, user: string): Promise<T> {
-  const raw = keys.gemini ? await gemini(keys.gemini, system, user) : keys.groq ? await groq(keys.groq, system, user) : null;
-  if (raw === null) throw new ModelError('No AI key is set.', 400);
+function parseJson<T>(raw: string): T | null {
   const body = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '');
-  try {
-    return JSON.parse(body) as T;
-  } catch {
-    const m = body.match(/\{[\s\S]*\}/);
-    if (m) return JSON.parse(m[0]) as T;
-    throw new ModelError('The AI answer was not valid JSON. Try again.');
+  try { return JSON.parse(body) as T; } catch { /* try the outer object */ }
+  const m = body.match(/\{[\s\S]*\}/);
+  if (m) { try { return JSON.parse(m[0]) as T; } catch { /* fall through */ } }
+  return null;
+}
+
+export async function completeJson<T>(keys: Keys, system: string, user: string): Promise<T> {
+  const ask = () => (keys.gemini ? gemini(keys.gemini, system, user) : keys.groq ? groq(keys.groq, system, user) : null);
+  // A long answer sometimes comes back with broken JSON. Asking again almost always fixes it.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const raw = await ask();
+    if (raw === null) throw new ModelError('No AI key is set.', 400);
+    const data = parseJson<T>(raw);
+    if (data !== null) return data;
+    console.error('bad json from model, attempt', attempt + 1);
   }
+  throw new ModelError('The AI answer was not valid JSON. Try again.');
 }
