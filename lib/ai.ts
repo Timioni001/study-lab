@@ -122,7 +122,7 @@ export async function checkRecall(nb: Notebook, recall: string, keyPoints: strin
 }
 
 export async function fetchReferences(nb: Notebook): Promise<References> {
-  const concepts = (nb.guide?.concepts ?? []).map((c) => c.term).slice(0, 6);
+  const concepts = (nb.guide?.concepts ?? []).map((c) => c.term).slice(0, 8);
   const res = await fetch('/api/references', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic: nb.title, concepts }) });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'References could not be loaded.');

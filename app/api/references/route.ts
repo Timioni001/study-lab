@@ -71,15 +71,25 @@ export async function POST(req: Request) {
   const concepts = [...new Set((body.concepts ?? []).map((c) => String(c).slice(0, 80).trim()).filter(Boolean))].slice(0, 8);
   if (!topic && !concepts.length) return NextResponse.json({ error: 'Nothing to look up.' }, { status: 400 });
 
+  // Specific concepts make better queries than a long title, so they go first.
+  const multi = concepts.filter((c) => c.includes(' ') || c.includes('-'));
   const wikiQueries = [topic, ...concepts].filter(Boolean).slice(0, 8);
-  const paperQueries = [topic || concepts[0], ...(topic ? concepts.slice(0, 2).map((c) => `${c} ${topic}`) : concepts.slice(1, 3))].filter(Boolean);
+  const paperQueries = [...multi.slice(0, 3), topic || concepts[0]].filter(Boolean);
+  // Words that say what the notebook is about, to drop Wikipedia hits on another sense of a word.
+  const STOPW = new Set(['the', 'and', 'for', 'with', 'how', 'what', 'why', 'from', 'into', 'your', 'less', 'more', 'about', 'this', 'that']);
+  const context = new Set([topic, ...concepts].join(' ').toLowerCase().match(/[a-z]{4,}/g)?.filter((w) => !STOPW.has(w)) ?? []);
+  const relevant = (w: WikiRef) => {
+    const own = new Set(w.query.toLowerCase().match(/[a-z]{4,}/g) ?? []);
+    const text = `${w.title} ${w.description ?? ''} ${w.extract}`.toLowerCase();
+    return w.query === topic || [...context].some((c) => !own.has(c) && text.includes(c.slice(0, Math.max(5, c.length - 2))));
+  };
 
   const [wikiHits, paperHits] = await Promise.all([
     Promise.all(wikiQueries.map(wiki)),
-    Promise.all(paperQueries.map((q, i) => papers(q, i === 0 ? 6 : 3))),
+    Promise.all(paperQueries.map((q) => papers(q, 4))),
   ]);
   const seenW = new Set<string>();
-  const wikiOut = wikiHits.filter((w): w is WikiRef => !!w && !seenW.has(w.url) && !!seenW.add(w.url));
+  const wikiOut = wikiHits.filter((w): w is WikiRef => !!w && relevant(w) && !seenW.has(w.url) && !!seenW.add(w.url));
   const seenP = new Set<string>();
   const papersOut = paperHits.flat().filter((p) => p.url && !seenP.has(p.title.toLowerCase()) && !!seenP.add(p.title.toLowerCase())).slice(0, 12);
   return NextResponse.json({ wiki: wikiOut, papers: papersOut });
