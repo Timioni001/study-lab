@@ -77,7 +77,7 @@ function Question({ item, result, onAnswer, onNext }: { item: QuizItem; result?:
   const [checking, setChecking] = useState(false);
   return (
     <Card className="soft-shadow p-6 sm:p-8">
-      {item.topic ? <p className="mb-2 text-[12px] font-medium text-fog">{item.topic}</p> : null}
+      {item.topic && result ? <p className="mb-2 text-[12px] font-medium text-fog">{item.topic}</p> : null}
       <p className="text-[19px] leading-snug font-semibold tracking-[-0.02em]">{item.q}</p>
       {item.kind === 'mcq' && item.options ? (
         <div className="mt-5 grid gap-2">

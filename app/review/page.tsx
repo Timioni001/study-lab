@@ -223,7 +223,8 @@ function Face({ children, className, nb, card, learning }: { children: React.Rea
   return (
     <Card className={clsx('soft-shadow flex flex-col p-6 sm:p-8', className)}>
       <div className="mb-5 flex items-center justify-between gap-3">
-        <Eyebrow className="truncate">{nb?.title ?? 'Card'}{card.topic ? ` · ${card.topic}` : ''}</Eyebrow>
+        {/* The topic can give the answer away, so the front shows only the notebook. */}
+        <Eyebrow className="truncate">{nb?.title ?? 'Card'}</Eyebrow>
         {learning ? (
           <span className="flex items-center gap-1" title={`Right ${card.srs.streak} of ${FIRST_SESSION_CRITERION} times this session`}>
             {Array.from({ length: FIRST_SESSION_CRITERION }, (_, i) => <span key={i} className={clsx('size-2 rounded-full', i < card.srs.streak ? 'bg-ink' : 'bg-surface-3')} />)}
