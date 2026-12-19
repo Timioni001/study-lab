@@ -26,7 +26,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export const corpus = (nb: Notebook) => nb.sources.map((s) => `# ${s.title}\n${s.text}`).join('\n\n');
+export const corpus = (nb: Notebook) => nb.sources.map((s) => `${s.title}.\n\n${s.text}`).join('\n\n');
 
 export interface Result<T> { data: T; engine: Engine; note?: string }
 

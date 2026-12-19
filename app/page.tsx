@@ -33,7 +33,7 @@ function Landing({ onNew, onSample }: { onNew: () => void; onSample: () => void 
         <a href="https://x.com/0x_TIMii" target="_blank" rel="noreferrer" className="relative inline-flex items-center gap-2 rounded-full bg-surface py-1 pr-3.5 pl-1 text-[12.5px] font-medium shadow-[0_1px_2px_rgba(11,11,12,.08)]">
           <span className="rounded-full bg-accent px-2.5 py-0.5 text-white">New</span> Built on the guide 1.3K people liked
         </a>
-        <h1 className="relative mx-auto mt-6 max-w-[820px] text-[44px] leading-[0.98] font-semibold tracking-[-0.055em] sm:text-[76px]">
+        <h1 className="relative mx-auto mt-6 max-w-[820px] text-[44px] leading-[0.98] font-semibold tracking-[-0.05em] sm:text-[76px]">
           Learn faster and <span className="serif-em text-[1.08em]">forget less</span>
         </h1>
         <p className="relative mx-auto mt-5 max-w-[520px] text-[16px] leading-relaxed text-mist sm:text-[17px]">

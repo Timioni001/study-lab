@@ -23,10 +23,13 @@ function headingLike(l: string, prev: string, next: string): boolean {
 
 export function sentences(text: string): string[] {
   const lines = clean(text).split('\n').map((l) => l.trim()).filter(Boolean);
-  const flat = lines.filter((l, i) => !headingLike(l, lines[i - 1] ?? '', lines[i + 1] ?? '')).join(' ');
+  const flat = lines.filter((l, i) => !headingLike(l, lines[i - 1] ?? '', lines[i + 1] ?? '')).join(' ')
+    // Protect decimals and common abbreviations so they do not end a sentence.
+    .replace(/(\d)\.(\d)/g, '$1\u2024$2')
+    .replace(/\b(et al|e\.g|i\.e|vs|Dr|Mr|Ms|Mrs|Prof|Fig|No|Vol|pp|cf)\./g, '$1\u2024');
   const parts = flat.match(/[^.!?]+(?:[.!?]+(?=\s+[A-Z0-9"“(]|$)|$)/g) ?? [flat];
   return parts
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/\u2024/g, '.'))
     .filter((s) => s.length >= 40 && s.length <= 320 && /[a-z]/.test(s) && (s.match(/\d/g)?.length ?? 0) < s.length / 4);
 }
 
@@ -171,11 +174,12 @@ export function localGuide(text: string): StudyGuide {
   const overview = sents.slice(0, 4).join(' ');
   // Key points: stated rules and conclusions first, then the highest scoring sentences.
   const ruleLike = sents.filter((x) => /^(rule|in short|in summary|the key|the main|therefore|so,|overall)/i.test(x) || /\b(should|must|best|most important)\b/i.test(x));
-  const keyPoints = [...new Set([...ruleLike, ...ranked.map((x) => x.s)])].slice(0, 10).map((x) => x.replace(/^Rule:\s*/i, ''));
+  const keyPoints = [...new Set([...ruleLike, ...ranked.map((x) => x.s)])].slice(0, 10).map((x) => cap(x.replace(/^Rule:\s*/i, '')));
   const concepts: Concept[] = definitions(text, 14);
   for (const t of terms) {
     if (concepts.length >= 12) break;
     if (concepts.some((c) => c.term.toLowerCase().includes(t.term) || t.term.includes(c.term.toLowerCase()))) continue;
+    if (!t.term.includes(' ') && t.score < 8) continue;
     const s = ranked.find((x) => x.s.toLowerCase().includes(t.term));
     if (s) concepts.push({ term: cap(t.term), definition: s.s });
   }
