@@ -27,26 +27,42 @@ export function charLimit(keys: Keys): number {
   return keys.gemini ? 90_000 : 20_000;
 }
 
+/** Fast mode: keep model "thinking" low, since study sets need speed more than deep reasoning. */
+function thinkingFor(model: string): Record<string, unknown> | undefined {
+  if (/2\.5/.test(model)) return { thinkingBudget: model.includes('lite') ? 0 : 512 };
+  if (/latest|gemini-3/.test(model)) return { thinkingLevel: 'low' };
+  return undefined;
+}
+
+async function geminiCall(key: string, model: string, system: string, user: string, thinking?: Record<string, unknown>) {
+  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.4, ...(thinking ? { thinkingConfig: thinking } : {}) },
+    }),
+    signal: AbortSignal.timeout(110_000),
+  }).catch((e) => (e?.name === 'TimeoutError' ? 'timed out' : 'network error'));
+}
+
 async function gemini(key: string, system: string, user: string): Promise<string> {
   let last = '';
   for (const model of [...new Set(GEMINI_MODELS())]) {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
-      }),
-      signal: AbortSignal.timeout(120_000),
-    }).catch((e) => { last = `${model}: ${e?.name === 'TimeoutError' ? 'timed out' : 'network error'}`; return null; });
-    if (!res) continue;
+    const thinking = thinkingFor(model);
+    let res = await geminiCall(key, model, system, user, thinking);
+    // A model that does not take this thinking setting answers 400: ask again without it.
+    if (thinking && typeof res !== 'string' && res.status === 400 && /thinking/i.test(await res.clone().text())) {
+      res = await geminiCall(key, model, system, user);
+    }
+    if (typeof res === 'string') { last = `${model} ${res}`; continue; }
     if (res.status === 404 || res.status === 400 && (await res.clone().text()).includes('not found')) { last = `${model} not available`; continue; }
     if (res.status === 429) throw new ModelError('The free AI quota is used up for now. Try again in a minute, or switch to the built-in generator.', 429);
     if (res.status === 401 || res.status === 403) throw new ModelError('The Gemini key was refused. Check it in Settings.', 401);
     if (!res.ok) { last = `${model}: ${res.status}`; continue; }
-    const data = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+    const data = await res.json() as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+    const text = data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('') ?? '';
     if (text) return text;
     last = `${model}: empty answer`;
   }
