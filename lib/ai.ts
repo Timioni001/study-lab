@@ -20,7 +20,12 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (s.geminiKey) headers['x-gemini-key'] = s.geminiKey;
   if (s.groqKey) headers['x-groq-key'] = s.groqKey;
-  const res = await fetch('/api/generate', { method: 'POST', headers, body: JSON.stringify(body) });
+  let res = await fetch('/api/generate', { method: 'POST', headers, body: JSON.stringify(body) });
+  // Free keys allow only a few requests a minute. Wait for the limit to reset and try once more.
+  if (res.status === 429) {
+    await new Promise((r) => setTimeout(r, 30_000));
+    res = await fetch('/api/generate', { method: 'POST', headers, body: JSON.stringify(body) });
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error === 'no-key' ? 'No AI key is set.' : data.error || 'The AI request failed.');
   return data as T;

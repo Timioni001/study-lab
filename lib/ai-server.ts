@@ -49,6 +49,7 @@ async function geminiCall(key: string, model: string, system: string, user: stri
 
 async function gemini(key: string, system: string, user: string): Promise<string> {
   const tried: string[] = [];
+  let quota = 0;
   for (const model of [...new Set(GEMINI_MODELS())]) {
     const thinking = thinkingFor(model);
     let res = await geminiCall(key, model, system, user, thinking);
@@ -58,7 +59,8 @@ async function gemini(key: string, system: string, user: string): Promise<string
     }
     if (typeof res === 'string') { tried.push(`${model} ${res}`); continue; }
     if (res.status === 404 || res.status === 400 && (await res.clone().text()).includes('not found')) { tried.push(`${model} not available`); continue; }
-    if (res.status === 429) throw new ModelError('The free AI quota is used up for now. Try again in a minute, or switch to the built-in generator.', 429);
+    // Free keys have a separate per-minute limit for each model, so a busy model is no reason to stop.
+    if (res.status === 429) { tried.push(`${model} quota`); quota++; continue; }
     if (res.status === 401 || res.status === 403) throw new ModelError('The Gemini key was refused. Check it in Settings.', 401);
     if (!res.ok) { tried.push(`${model}: ${res.status} ${(await res.text()).slice(0, 160)}`); continue; }
     const data = await res.json() as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
@@ -67,6 +69,7 @@ async function gemini(key: string, system: string, user: string): Promise<string
     tried.push(`${model}: empty answer`);
   }
   console.error('gemini failed', tried.join(' | '));
+  if (quota && quota === tried.length) throw new ModelError('The free AI quota is used up for now. Try again in a minute, or switch to the built-in generator.', 429);
   throw new ModelError(`Gemini did not answer (${tried.at(-1) ?? 'no model'}).`);
 }
 
