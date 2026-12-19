@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 import { ArrowLeft, Check, Moon, Shuffle } from 'lucide-react';
 import type { Card as CardT, Grade, Notebook } from '@/lib/types';
@@ -44,6 +44,8 @@ function Review() {
   const [verdict, setVerdict] = useState<'correct' | 'partly' | 'wrong' | null>(null);
   const [checking, setChecking] = useState(false);
   const [feedback, setFeedback] = useState<string>();
+  const revealingRef = useRef(false);
+  const gradingRef = useRef(false);
 
   useEffect(() => {
     (async () => {
@@ -63,39 +65,50 @@ function Review() {
 
 
   async function reveal() {
-    if (!card || flipped) return;
+    if (!card || flipped || revealingRef.current) return;
+    revealingRef.current = true;
     setFlipped(true);
-    if (typed.trim()) {
+    try {
+      if (!typed.trim()) return;
       const quick = matchScore(typed, card.back);
       if (quick >= 0.99) { setVerdict('correct'); return; }
-      // Anything short of an exact match goes to the grader: "between 60 and 100 bpm" is right even though the words differ.
+      // Equivalent wording can still be correct, so non-exact answers go to the grader.
       setChecking(true);
       const v = await gradeAnswer(card.front, card.back, typed);
-      setChecking(false);
       setVerdict(v.verdict);
       setFeedback(v.feedback);
+    } catch {
+      setFeedback('Automatic checking is unavailable. Compare your response with the answer, then choose an honest rating.');
+    } finally {
+      setChecking(false);
+      revealingRef.current = false;
     }
   }
 
   async function grade(g: Grade) {
-    if (!card || !queue) return;
-    const nb = books[card.notebookId];
-    const out = answer(card.srs, g, { examDate: nb?.examDate });
-    const next = { ...card, srs: out.srs };
-    await updateCard(next);
-    const firstTry = !seen.has(card.id);
-    if (firstTry) setFirst((f) => ({ right: f.right + (out.correct ? 1 : 0), n: f.n + 1 }));
-    setSeen((s) => new Set(s).add(card.id));
-    // Saved at once, so closing the tab mid-session keeps the record.
-    await appendLog([{ at: Date.now(), cardId: card.id, notebookId: card.notebookId, correct: out.correct, grade: g, firstTry }]);
-    const rest = queue.slice(1);
-    if (out.again) {
-      // Bring it back after a few other cards, so the recall is real and not from short-term memory.
-      const at = Math.min(rest.length, out.correct ? 5 : 3);
-      rest.splice(at, 0, next);
-    } else setDone((d) => d + 1);
-    setQueue(rest);
-    setFlipped(false); setTyped(''); setVerdict(null); setFeedback(undefined);
+    if (!card || !queue || checking || gradingRef.current) return;
+    gradingRef.current = true;
+    try {
+      const nb = books[card.notebookId];
+      const out = answer(card.srs, g, { examDate: nb?.examDate });
+      const next = { ...card, srs: out.srs };
+      await updateCard(next);
+      const firstTry = !seen.has(card.id);
+      if (firstTry) setFirst((f) => ({ right: f.right + (out.correct ? 1 : 0), n: f.n + 1 }));
+      setSeen((s) => new Set(s).add(card.id));
+      // Saved at once, so closing the tab mid-session keeps the record.
+      await appendLog([{ at: Date.now(), cardId: card.id, notebookId: card.notebookId, correct: out.correct, grade: g, firstTry }]);
+      const rest = queue.slice(1);
+      if (out.again) {
+        // Bring it back after a few other cards, so the recall is real and not from short-term memory.
+        const at = Math.min(rest.length, out.correct ? 5 : 3);
+        rest.splice(at, 0, next);
+      } else setDone((d) => d + 1);
+      setQueue(rest);
+      setFlipped(false); setTyped(''); setVerdict(null); setFeedback(undefined);
+    } finally {
+      gradingRef.current = false;
+    }
   }
 
   const previews = useMemo(() => {
@@ -113,6 +126,7 @@ function Review() {
     const on = (e: KeyboardEvent) => {
       const inBox = (e.target as HTMLElement)?.tagName === 'TEXTAREA';
       if (inBox && e.key !== 'Enter') return;
+      if (checking || gradingRef.current) return;
       if (!flipped) {
         // Enter in the answer box, or Space anywhere else, flips the card.
         if ((e.key === 'Enter' && !e.shiftKey) || (e.key === ' ' && !inBox)) { e.preventDefault(); reveal(); }
@@ -166,7 +180,7 @@ function Review() {
   const acc = first.n ? first.right / first.n : 0;
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-2xl pb-24 sm:pb-0">
       <div className="mb-4 flex items-center justify-between gap-3">
         <Link href={only ? `/n/${only}` : '/'} className="flex items-center gap-1.5 text-[13.5px] text-mist hover:text-ink"><ArrowLeft className="size-4" /> End</Link>
         <div className="flex items-center gap-3 text-[12.5px] text-mist">
@@ -177,14 +191,14 @@ function Review() {
       </div>
       <div className="mb-5 h-1 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-ink transition-[width] duration-500" style={{ width: `${progress * 100}%` }} /></div>
 
-      <div className="flip">
-        <div className={clsx('flip-inner grid min-h-[300px] sm:min-h-[340px]', flipped && 'is-flipped')}>
+      <div className="flip min-w-0">
+        <div className={clsx('flip-inner grid min-h-[280px] min-w-0 sm:min-h-[340px]', flipped && 'is-flipped')}>
           <Face className="flip-face [grid-area:1/1]" nb={nb} card={card} learning={learning} hidden={flipped}>
-            <p className="text-[21px] leading-snug font-semibold tracking-[-0.02em] sm:text-[24px]">{card.front}</p>
+            <p className="min-w-0 break-words text-[21px] leading-snug font-semibold tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[24px]">{card.front}</p>
           </Face>
           <Face className="flip-face flip-back [grid-area:1/1]" nb={nb} card={card} learning={learning} hidden={!flipped}>
-            <p className="text-[15px] leading-snug text-mist">{card.front}</p>
-            <p className="mt-4 text-[20px] leading-snug font-semibold tracking-[-0.02em] sm:text-[22px]">{card.back}</p>
+            <p className="min-w-0 break-words text-[15px] leading-snug text-mist [overflow-wrap:anywhere]">{card.front}</p>
+            <p className="mt-4 min-w-0 break-words text-[20px] leading-snug font-semibold tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[22px]">{card.back}</p>
             {typed.trim() ? (
               <div className={clsx('mt-5 rounded-2xl px-4 py-3 text-[14px]', verdict === 'correct' ? 'bg-foreground text-white' : verdict === 'partly' ? 'bg-muted text-foreground' : verdict === 'wrong' ? 'bg-muted text-foreground' : 'bg-surface-2 text-mist')}>
                 <span className="font-semibold">{checking ? 'Checking…' : verdict === 'correct' ? 'Matches.' : verdict === 'partly' ? 'Partly there.' : verdict === 'wrong' ? 'Not quite.' : 'You wrote:'}</span> {typed}
@@ -206,7 +220,7 @@ function Review() {
             const suggested = (verdict === 'correct' && x.g === 4) || (verdict === 'partly' && x.g === 3) || (verdict === 'wrong' && x.g === 0);
             return (
               <button key={x.g} onClick={() => grade(x.g)} disabled={checking}
-                className={clsx('flex flex-col items-center rounded-2xl border bg-surface px-2 py-3 transition active:scale-[.97] disabled:opacity-50', suggested ? 'border-ink shadow-[0_0_0_3px_rgba(11,11,12,.08)]' : 'border-line hover:border-ink/40')}>
+                className={clsx('flex min-h-[68px] min-w-0 flex-col items-center justify-center rounded-2xl border bg-surface px-1.5 py-3 transition active:scale-[.97] disabled:opacity-50', suggested ? 'border-ink shadow-[0_0_0_3px_rgba(11,11,12,.08)]' : 'border-line hover:border-ink/40')}>
                 <span className={clsx('text-[14.5px] font-semibold', x.tone)}>{x.label}</span>
                 <span className="mt-0.5 text-[11.5px] text-fog tabular-nums">{checking ? <Spinner className="size-3" /> : previews[x.g]}</span>
               </button>
@@ -222,7 +236,7 @@ function Review() {
 function Face({ children, className, nb, card, learning, hidden }: { children: React.ReactNode; className?: string; nb?: Notebook; card: CardT; learning: boolean; hidden?: boolean }) {
   // The face you cannot see is hidden from screen readers too, so the answer is not read out early.
   return (
-    <Card className={clsx('soft-shadow flex flex-col p-6 sm:p-8', className)} aria-hidden={hidden || undefined}>
+    <Card className={clsx('soft-shadow flex min-w-0 flex-col p-5 sm:p-8', className)} aria-hidden={hidden || undefined}>
       <div className="mb-5 flex items-center justify-between gap-3">
         {/* The topic can give the answer away, so the front shows only the notebook. */}
         <Eyebrow className="truncate">{nb?.title ?? 'Card'}</Eyebrow>
