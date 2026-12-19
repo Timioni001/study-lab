@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { clsx } from 'clsx';
 import { ArrowLeft, Check, Moon, Shuffle } from 'lucide-react';
-import type { Card as CardT, Grade, Notebook, ReviewLog } from '@/lib/types';
+import type { Card as CardT, Grade, Notebook } from '@/lib/types';
 import { allCards, appendLog, getCards, getSettings, listNotebooks, updateCard } from '@/lib/store';
 import { accuracyAdvice, answer, daysBetween, interleave, isDue, TARGET_ACCURACY, today, FIRST_SESSION_CRITERION } from '@/lib/srs';
 import { gradeAnswer } from '@/lib/ai';
@@ -44,7 +44,6 @@ function Review() {
   const [verdict, setVerdict] = useState<'correct' | 'partly' | 'wrong' | null>(null);
   const [checking, setChecking] = useState(false);
   const [feedback, setFeedback] = useState<string>();
-  const log = useRef<ReviewLog[]>([]);
 
   useEffect(() => {
     (async () => {
@@ -62,8 +61,6 @@ function Review() {
 
   const card = queue?.[0];
 
-  const flush = useCallback(() => { appendLog(log.current); log.current = []; }, []);
-  useEffect(() => () => flush(), [flush]);
 
   async function reveal() {
     if (!card || flipped) return;
@@ -89,8 +86,8 @@ function Review() {
     const firstTry = !seen.has(card.id);
     if (firstTry) setFirst((f) => ({ right: f.right + (out.correct ? 1 : 0), n: f.n + 1 }));
     setSeen((s) => new Set(s).add(card.id));
-    log.current.push({ at: Date.now(), cardId: card.id, notebookId: card.notebookId, correct: out.correct, grade: g, firstTry });
-    if (log.current.length >= 10) flush();
+    // Saved at once, so closing the tab mid-session keeps the record.
+    await appendLog([{ at: Date.now(), cardId: card.id, notebookId: card.notebookId, correct: out.correct, grade: g, firstTry }]);
     const rest = queue.slice(1);
     if (out.again) {
       // Bring it back after a few other cards, so the recall is real and not from short-term memory.
@@ -99,7 +96,6 @@ function Review() {
     } else setDone((d) => d + 1);
     setQueue(rest);
     setFlipped(false); setTyped(''); setVerdict(null); setFeedback(undefined);
-    if (!rest.length) flush();
   }
 
   const previews = useMemo(() => {

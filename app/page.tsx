@@ -141,7 +141,7 @@ function Dashboard({ notebooks, cards, onNew }: { notebooks: Notebook[]; cards: 
           <Stat icon={Layers2} label="Due today" value={due} />
           <Stat icon={Flame} label="Day streak" value={streak(log)} />
           <Card className="p-4">
-            <div className="flex items-center justify-between text-[12.5px] text-mist"><span className="flex items-center gap-1.5"><Target className="size-3.5" /> 7 day accuracy</span><span className="text-fog">target 85%</span></div>
+            <div className="flex items-center justify-between text-[12.5px] text-mist"><span className="flex items-center gap-1.5"><Target className="size-3.5" /> Accuracy</span><span className="text-fog">7 days</span></div>
             <p className="mt-1.5 font-display text-[30px] font-semibold tracking-[-0.04em] tabular-nums">{week.length ? `${Math.round(acc * 100)}%` : '–'}</p>
             <Meter className="mt-2" value={acc} target={TARGET_ACCURACY} />
           </Card>

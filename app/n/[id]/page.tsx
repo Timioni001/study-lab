@@ -91,10 +91,12 @@ function NotebookPage() {
           <Pill>{cards.length} cards</Pill>
           {nb.guide ? <Pill tone={nb.guide.engine === 'ai' ? 'ok' : 'plain'}>{nb.guide.engine === 'ai' ? 'AI study set' : 'Built-in generator'}</Pill> : null}
         </div>
-        <input
+        <textarea
+          rows={1}
           defaultValue={nb.title}
-          onBlur={(e) => e.target.value.trim() && e.target.value !== nb.title && saveNotebook({ ...nb, title: e.target.value.trim() })}
-          className="mt-3 w-full bg-transparent font-display text-[32px] leading-[1.05] font-semibold tracking-[-0.045em] outline-none sm:text-[46px]"
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+          onBlur={(e) => e.target.value.trim() && e.target.value !== nb.title && saveNotebook({ ...nb, title: e.target.value.replace(/\s+/g, ' ').trim() })}
+          className="mt-3 w-full resize-none overflow-hidden bg-transparent font-display text-[32px] leading-[1.05] font-semibold tracking-[-0.045em] outline-none [field-sizing:content] sm:text-[46px]"
           aria-label="Notebook title"
         />
         <div className="mt-5 flex flex-wrap gap-2">
