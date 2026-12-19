@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { PaperRef, WikiRef } from '@/lib/types';
+import { guard, readJson, RULES } from '@/lib/guard';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -65,10 +66,13 @@ async function papers(query: string, n: number): Promise<PaperRef[]> {
 }
 
 export async function POST(req: Request) {
-  let body: { topic?: string; concepts?: string[] };
-  try { body = await req.json(); } catch { return NextResponse.json({ error: 'Bad request' }, { status: 400 }); }
+  const blocked = guard(req, RULES.refs, { maxBytes: 20_000 });
+  if (blocked) return blocked;
+  let body: { topic?: string; concepts?: string[] } | null;
+  try { body = await readJson(req, 20_000); } catch { return NextResponse.json({ error: 'Bad request' }, { status: 413 }); }
+  if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Bad request' }, { status: 400 });
   const topic = String(body.topic ?? '').slice(0, 200).trim();
-  const concepts = [...new Set((body.concepts ?? []).map((c) => String(c).slice(0, 80).trim()).filter(Boolean))].slice(0, 8);
+  const concepts = [...new Set((Array.isArray(body.concepts) ? body.concepts : []).slice(0, 40).map((c) => String(c).slice(0, 80).trim()).filter(Boolean))].slice(0, 8);
   if (!topic && !concepts.length) return NextResponse.json({ error: 'Nothing to look up.' }, { status: 400 });
 
   // Specific concepts make better queries than a long title, so they go first.
@@ -78,13 +82,14 @@ export async function POST(req: Request) {
   // Words that say what the notebook is about, to drop Wikipedia hits on another sense of a word.
   const STOPW = new Set(['the', 'and', 'for', 'with', 'how', 'what', 'why', 'from', 'into', 'your', 'less', 'more', 'about', 'this', 'that']);
   const context = new Set([topic, ...concepts].join(' ').toLowerCase().match(/[a-z]{5,}/g)?.filter((w) => !STOPW.has(w)) ?? []);
+  const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const relevant = (w: WikiRef) => {
     if (w.query === topic) return true;
     const own = new Set(w.query.toLowerCase().match(/[a-z]{5,}/g) ?? []);
     const text = `${w.title} ${w.description ?? ''} ${w.extract}`.toLowerCase();
     // Another concept or title word from the notebook must appear at the start of a word.
     const cues = [...context].filter((c) => !own.has(c)).map((c) => c.slice(0, Math.max(5, c.length - 2)));
-    return cues.some((c) => new RegExp(`\\b${c}`).test(text));
+    return cues.some((c) => new RegExp(`\\b${escape(c)}`).test(text));
   };
 
   const [wikiHits, paperHits] = await Promise.all([

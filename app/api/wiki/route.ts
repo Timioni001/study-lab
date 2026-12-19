@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { guard, RULES } from '@/lib/guard';
 
 export const runtime = 'nodejs';
 
@@ -8,6 +9,8 @@ interface Extract { query?: { pages?: Record<string, { title?: string; extract?:
 
 /** Imports a Wikipedia article as plain text so it can be used as a source. */
 export async function GET(req: Request) {
+  const blocked = guard(req, RULES.wiki);
+  if (blocked) return blocked;
   const title = new URL(req.url).searchParams.get('title')?.slice(0, 200).trim();
   if (!title) return NextResponse.json({ error: 'Add a title.' }, { status: 400 });
   const url = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&formatversion=1&titles=${encodeURIComponent(title)}`;

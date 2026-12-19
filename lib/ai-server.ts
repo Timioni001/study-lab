@@ -8,10 +8,17 @@ export function serverKeys(): Keys {
   return { gemini: process.env.GEMINI_API_KEY || undefined, groq: process.env.GROQ_API_KEY || undefined };
 }
 
+/** True when the request brings its own key, so the shared key is not being used. */
+export function ownKey(req: Request): boolean {
+  return /^[\w.-]{20,200}$/.test(req.headers.get('x-gemini-key') ?? '') || /^[\w.-]{20,200}$/.test(req.headers.get('x-groq-key') ?? '');
+}
+
 export function keysFrom(req: Request): Keys {
   const env = serverKeys();
-  const userGemini = req.headers.get('x-gemini-key') || undefined;
-  const userGroq = req.headers.get('x-groq-key') || undefined;
+  // A visitor's own key must look like a key: letters, digits, dashes, dots and underscores.
+  const ok = (k: string | null) => (k && /^[\w.-]{20,200}$/.test(k) ? k : undefined);
+  const userGemini = ok(req.headers.get('x-gemini-key'));
+  const userGroq = ok(req.headers.get('x-groq-key'));
   return { gemini: userGemini || env.gemini, groq: userGroq || env.groq };
 }
 
@@ -34,7 +41,11 @@ function thinkingFor(model: string): Record<string, unknown> | undefined {
   return undefined;
 }
 
-async function geminiCall(key: string, model: string, system: string, user: string, thinking?: Record<string, unknown>) {
+// The route may run for 180 seconds. Stop starting new model calls well before that.
+const BUDGET_MS = 165_000;
+const left = (deadline: number) => deadline - Date.now();
+
+async function geminiCall(deadline: number, key: string, model: string, system: string, user: string, thinking?: Record<string, unknown>) {
   return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
@@ -43,19 +54,20 @@ async function geminiCall(key: string, model: string, system: string, user: stri
       contents: [{ role: 'user', parts: [{ text: user }] }],
       generationConfig: { responseMimeType: 'application/json', temperature: 0.4, ...(thinking ? { thinkingConfig: thinking } : {}) },
     }),
-    signal: AbortSignal.timeout(110_000),
+    signal: AbortSignal.timeout(Math.max(1000, Math.min(110_000, left(deadline)))),
   }).catch((e) => (e?.name === 'TimeoutError' ? 'timed out' : 'network error'));
 }
 
-async function gemini(key: string, system: string, user: string): Promise<string> {
+async function gemini(deadline: number, key: string, system: string, user: string): Promise<string> {
   const tried: string[] = [];
   let quota = 0;
   for (const model of [...new Set(GEMINI_MODELS())]) {
+    if (left(deadline) < 15_000) { tried.push('out of time'); break; }
     const thinking = thinkingFor(model);
-    let res = await geminiCall(key, model, system, user, thinking);
+    let res = await geminiCall(deadline, key, model, system, user, thinking);
     // A model that does not take this thinking setting answers 400: ask again without it.
     if (thinking && typeof res !== 'string' && res.status === 400 && /thinking/i.test(await res.clone().text())) {
-      res = await geminiCall(key, model, system, user);
+      res = await geminiCall(deadline, key, model, system, user);
     }
     if (typeof res === 'string') { tried.push(`${model} ${res}`); continue; }
     if (res.status === 404 || res.status === 400 && (await res.clone().text()).includes('not found')) { tried.push(`${model} not available`); continue; }
@@ -73,14 +85,17 @@ async function gemini(key: string, system: string, user: string): Promise<string
   throw new ModelError(`Gemini did not answer (${tried.at(-1) ?? 'no model'}).`);
 }
 
-async function groq(key: string, system: string, user: string): Promise<string> {
+async function groq(deadline: number, key: string, system: string, user: string): Promise<string> {
   let last = '';
   for (const model of [...new Set(GROQ_MODELS())]) {
+    if (left(deadline) < 15_000) { last = 'out of time'; break; }
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
       body: JSON.stringify({ model, temperature: 0.4, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
-    });
+      signal: AbortSignal.timeout(Math.max(1000, Math.min(110_000, left(deadline)))),
+    }).catch(() => null);
+    if (!res) { last = `${model} timed out`; continue; }
     if (res.status === 404 || res.status === 400 && (await res.clone().text()).includes('model')) { last = `${model} not available`; continue; }
     if (res.status === 429) throw new ModelError('The free AI quota is used up for now. Try again in a minute, or switch to the built-in generator.', 429);
     if (res.status === 401) throw new ModelError('The Groq key was refused. Check it in Settings.', 401);
@@ -102,9 +117,10 @@ function parseJson<T>(raw: string): T | null {
 }
 
 export async function completeJson<T>(keys: Keys, system: string, user: string): Promise<T> {
-  const ask = () => (keys.gemini ? gemini(keys.gemini, system, user) : keys.groq ? groq(keys.groq, system, user) : null);
   // A long answer sometimes comes back with broken JSON. Asking again almost always fixes it.
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const deadline = Date.now() + BUDGET_MS;
+  const ask = () => (keys.gemini ? gemini(deadline, keys.gemini, system, user) : keys.groq ? groq(deadline, keys.groq, system, user) : null);
+  for (let attempt = 0; attempt < 2 && (attempt === 0 || left(deadline) > 30_000); attempt++) {
     const raw = await ask();
     if (raw === null) throw new ModelError('No AI key is set.', 400);
     const data = parseJson<T>(raw);

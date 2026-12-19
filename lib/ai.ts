@@ -1,7 +1,7 @@
 'use client';
 import type { Card, Notebook, Quiz, QuizItem, StudyGuide, Engine, References } from './types';
 import { getSettings, uid } from './store';
-import { chunk, localCards, localGuide, localQuiz, matchScore, recallCoverage, retrieve, type Chunk, type NewCard } from './local';
+import { chunk, localCards, localGuide, localQuiz, matchScore, recallCoverage, retrieve, sample, type Chunk, type NewCard } from './local';
 
 let statusCache: Promise<{ ai: boolean; provider: string | null }> | null = null;
 export function serverStatus() {
@@ -31,6 +31,9 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
+/** The AI reads at most about 90k characters, so send an even sample of long sources, not the whole book. */
+const forAi = (text: string) => sample(text, 120_000);
+
 export const corpus = (nb: Notebook) => nb.sources.map((s) => `${s.title}.\n\n${s.text}`).join('\n\n');
 
 export interface Result<T> { data: T; engine: Engine; note?: string }
@@ -50,7 +53,7 @@ const str = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
 export function generateGuide(nb: Notebook): Promise<Result<StudyGuide>> {
   const text = corpus(nb);
   return withFallback(async () => {
-    const g = await call<Partial<StudyGuide>>({ kind: 'guide', title: nb.title, text });
+    const g = await call<Partial<StudyGuide>>({ kind: 'guide', title: nb.title, text: forAi(text) });
     return {
       overview: str(g.overview),
       keyPoints: arr<string>(g.keyPoints).map(str).filter(Boolean),
@@ -67,7 +70,7 @@ export function generateGuide(nb: Notebook): Promise<Result<StudyGuide>> {
 export function generateCards(nb: Notebook, existing: Card[], n = 20): Promise<Result<NewCard[]>> {
   const text = corpus(nb);
   return withFallback(async () => {
-    const r = await call<{ cards?: NewCard[] }>({ kind: 'cards', title: nb.title, text, n, existing: existing.map((c) => c.front) });
+    const r = await call<{ cards?: NewCard[] }>({ kind: 'cards', title: nb.title, text: forAi(text), n, existing: existing.slice(-300).map((c) => c.front.slice(0, 120)) });
     const types = new Set(['qa', 'cloze', 'why']);
     return arr<NewCard>(r.cards).filter((c) => c?.front && c?.back).map((c) => ({ front: str(c.front), back: str(c.back), type: types.has(c.type) ? c.type : 'qa', topic: str(c.topic) || undefined }));
   }, () => localCards(text, n));
@@ -76,7 +79,7 @@ export function generateCards(nb: Notebook, existing: Card[], n = 20): Promise<R
 export function generateQuiz(nb: Notebook, n = 10): Promise<Result<Quiz>> {
   const text = corpus(nb);
   return withFallback(async () => {
-    const r = await call<{ items?: QuizItem[] }>({ kind: 'quiz', title: nb.title, text, n });
+    const r = await call<{ items?: QuizItem[] }>({ kind: 'quiz', title: nb.title, text: forAi(text), n });
     const items = arr<QuizItem>(r.items).filter((i) => i?.q && i?.answer).map((i) => {
       const options = i.kind === 'mcq' ? arr<string>(i.options).map(str).filter(Boolean) : undefined;
       const mcq = i.kind === 'mcq' && options && options.length >= 2 && options.includes(str(i.answer));

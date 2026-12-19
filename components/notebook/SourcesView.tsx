@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { ExternalLink, FileText, Globe, Trash2, Type } from 'lucide-react';
 import type { Notebook, Source } from '@/lib/types';
+import { safeUrl } from '@/lib/utils';
 import { getNotebook, saveNotebook } from '@/lib/store';
 import { AddSources } from '../AddSources';
 import { Button, Card, Eyebrow, Sheet } from '../ui';
@@ -24,7 +25,7 @@ export function SourcesView({ nb }: { nb: Notebook }) {
                 <p className="truncate text-[15px] font-medium">{s.title}</p>
                 <p className="text-[12.5px] text-fog">{s.pages ? `${s.pages} pages · ` : ''}{words.toLocaleString()} words</p>
               </button>
-              {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="text-fog hover:text-ink" aria-label="Open original"><ExternalLink className="size-4" /></a> : null}
+              {safeUrl(s.url) ? <a href={safeUrl(s.url)} target="_blank" rel="noreferrer" className="text-fog hover:text-ink" aria-label="Open original"><ExternalLink className="size-4" /></a> : null}
               <Button size="sm" variant="ghost" aria-label={`Remove ${s.title}`} onClick={async () => {
                 if (!confirm(`Remove ${s.title}? Cards made from it stay.`)) return;
                 const fresh = await getNotebook(nb.id);

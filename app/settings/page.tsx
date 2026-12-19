@@ -73,6 +73,7 @@ export default function SettingsPage() {
           <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={async (e) => {
             const f = e.target.files?.[0];
             if (!f) return;
+            if (f.size > 200 * 1024 * 1024) { toast('That backup is over 200 MB.', 'warn'); e.target.value = ''; return; }
             try { const n = await importAll(JSON.parse(await f.text()) as Backup); toast(`Imported ${n} notebook${n === 1 ? '' : 's'}.`, 'ok'); }
             catch (err) { toast(err instanceof Error ? err.message : 'That file could not be read.', 'warn'); }
             e.target.value = '';

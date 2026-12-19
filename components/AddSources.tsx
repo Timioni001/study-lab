@@ -41,6 +41,7 @@ export function AddSources({ onAdd, busyLabel = 'Add' }: { onAdd: (s: Source[]) 
 
   async function addText() {
     if (text.trim().length < 80) return toast('Paste at least a paragraph so there is something to learn from.', 'warn');
+    if (text.length > 3_000_000) return toast('That is more than 3 million characters. Split it into a few sources.', 'warn');
     setBusy('Saving');
     await onAdd([{ id: uid(), title: title.trim() || text.trim().split('\n')[0].slice(0, 60), kind: 'text', text, addedAt: Date.now() }]);
     setText(''); setTitle(''); setBusy(null);

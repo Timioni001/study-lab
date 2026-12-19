@@ -126,15 +126,45 @@ export async function exportAll(): Promise<Backup> {
   return { app: 'study-lab', version: 1, exportedAt: new Date().toISOString(), notebooks, cards, log: await getLog() };
 }
 
+const isStr = (x: unknown): x is string => typeof x === 'string';
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+/** Keeps only notebooks and cards with the shape the app needs, so a bad file cannot break the library. */
+function cleanNotebook(n: unknown): Notebook | null {
+  const x = n as Partial<Notebook> | null;
+  if (!x || !isStr(x.id) || !/^[\w-]{1,80}$/.test(x.id) || !isStr(x.title) || !Array.isArray(x.sources)) return null;
+  const sources = x.sources.filter((s) => s && isStr(s.id) && isStr(s.title) && isStr(s.text));
+  return {
+    ...x,
+    id: x.id,
+    title: x.title.slice(0, 300),
+    hue: isNum(x.hue) ? x.hue : 0,
+    createdAt: isNum(x.createdAt) ? x.createdAt : Date.now(),
+    updatedAt: isNum(x.updatedAt) ? x.updatedAt : Date.now(),
+    sources,
+  } as Notebook;
+}
+
+function cleanCards(list: unknown, notebookId: string): Card[] {
+  if (!Array.isArray(list)) return [];
+  return list.filter((c) => c && isStr(c.id) && isStr(c.front) && isStr(c.back) && c.srs && typeof c.srs === 'object')
+    .map((c) => ({ ...c, notebookId })) as Card[];
+}
+
 export async function importAll(b: Backup): Promise<number> {
   if (!db || b?.app !== 'study-lab' || !Array.isArray(b.notebooks)) throw new Error('This file is not a Study Lab backup.');
-  for (const n of b.notebooks) {
-    await set(`nb:${n.id}`, n, db);
-    await set(`cards:${n.id}`, b.cards?.[n.id] ?? [], db);
+  let n = 0;
+  for (const raw of b.notebooks) {
+    const nb = cleanNotebook(raw);
+    if (!nb) continue;
+    await set(`nb:${nb.id}`, nb, db);
+    await set(`cards:${nb.id}`, cleanCards(b.cards?.[nb.id], nb.id), db);
+    n++;
   }
-  if (Array.isArray(b.log)) await appendLog(b.log);
+  if (Array.isArray(b.log)) await appendLog(b.log.filter((l) => l && isNum(l.at)));
   emit();
-  return b.notebooks.length;
+  if (!n) throw new Error('No notebooks in that file could be read.');
+  return n;
 }
 
 export async function wipe(): Promise<void> {
