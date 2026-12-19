@@ -83,8 +83,8 @@ export function AskView({ nb }: { nb: Notebook }) {
           ))}
         </div>
       )}
-      <form onSubmit={(e) => { e.preventDefault(); ask(q); }} className="sticky bottom-24 mt-6 flex items-center gap-2 rounded-full border border-line bg-surface/90 p-1.5 pl-5 shadow-[0_12px_32px_-14px_rgba(11,11,12,.3)] backdrop-blur-xl md:bottom-6">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your sources" className="flex-1 bg-transparent text-[15px] outline-none" aria-label="Question" />
+      <form onSubmit={(e) => { e.preventDefault(); ask(q); }} className="sticky bottom-24 mt-6 flex items-center gap-2 rounded-full border border-line focus-within:border-foreground/40 bg-surface/90 p-1.5 pl-5 shadow-[0_12px_32px_-14px_rgba(11,11,12,.3)] backdrop-blur-xl md:bottom-6">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your sources" className="flex-1 bg-transparent text-[15px] outline-none focus-visible:outline-none" aria-label="Question" />
         <button type="submit" disabled={!q.trim() || busy} className="bg-foreground text-white grid size-10 place-items-center rounded-full disabled:opacity-40" aria-label="Ask">{busy ? <Spinner /> : <ArrowUp className="size-4" />}</button>
       </form>
     </div>

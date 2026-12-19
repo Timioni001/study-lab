@@ -278,7 +278,7 @@ function NotebookCard({ nb, cards }: { nb: Notebook; cards: CardT[] }) {
       </div>
       <h3 className="mt-4 line-clamp-2 font-display text-[18px] leading-snug font-semibold tracking-[-0.025em]">{nb.title}</h3>
       <div className="mt-auto flex items-center justify-between gap-2 pt-3">
-        <p className="text-[12.5px] text-muted-foreground">{nb.sources.length} source{nb.sources.length === 1 ? '' : 's'}{pages ? ` · ${pages} pages` : ''} · {cards.length} cards</p>
+        <p className="text-[12.5px] text-muted-foreground">{nb.sources.length} source{nb.sources.length === 1 ? '' : 's'}{pages ? ` · ${pages} pages` : ''} · {cards.length} card{cards.length === 1 ? '' : 's'}</p>
         {due ? <Badge>{due} due</Badge> : <ArrowUpRight className="size-4 text-muted-foreground transition group-hover:text-foreground" />}
       </div>
     </Link>

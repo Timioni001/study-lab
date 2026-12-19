@@ -1,5 +1,5 @@
 // Abuse protection for the API routes. Best effort, in memory per server instance,
-// so it works with no paid add-ons. Vercel's own DDoS protection sits in front of this.
+// so it needs no extra services. Vercel's own DDoS protection sits in front of this.
 import 'server-only';
 import { NextResponse } from 'next/server';
 

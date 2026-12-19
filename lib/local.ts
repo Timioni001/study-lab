@@ -283,7 +283,7 @@ export function matchScore(given: string, expected: string): number {
   const e = norm(expected);
   if (!g) return 0;
   if (g === e || e.includes(g) && g.length >= Math.min(4, e.length) || g.includes(e)) return 1;
-  const ew = new Set(e.split(' ').filter((w) => w.length > 2 && !STOP.has(w)));
+  const ew = new Set(e.split(' ').filter((w) => (w.length > 2 || /\d/.test(w)) && !STOP.has(w)));
   if (!ew.size) return 0;
   const gw = new Set(g.split(' '));
   let hit = 0;

@@ -68,7 +68,7 @@ function Review() {
     if (typed.trim()) {
       const quick = matchScore(typed, card.back);
       if (quick >= 0.99) { setVerdict('correct'); return; }
-      if (card.type === 'cloze' || card.back.length < 40) { setVerdict(quick >= 0.6 ? 'partly' : 'wrong'); return; }
+      // Anything short of an exact match goes to the grader: "between 60 and 100 bpm" is right even though the words differ.
       setChecking(true);
       const v = await gradeAnswer(card.front, card.back, typed);
       setChecking(false);
@@ -179,10 +179,10 @@ function Review() {
 
       <div className="flip">
         <div className={clsx('flip-inner grid min-h-[300px] sm:min-h-[340px]', flipped && 'is-flipped')}>
-          <Face className="flip-face [grid-area:1/1]" nb={nb} card={card} learning={learning}>
+          <Face className="flip-face [grid-area:1/1]" nb={nb} card={card} learning={learning} hidden={flipped}>
             <p className="text-[21px] leading-snug font-semibold tracking-[-0.02em] sm:text-[24px]">{card.front}</p>
           </Face>
-          <Face className="flip-face flip-back [grid-area:1/1]" nb={nb} card={card} learning={learning}>
+          <Face className="flip-face flip-back [grid-area:1/1]" nb={nb} card={card} learning={learning} hidden={!flipped}>
             <p className="text-[15px] leading-snug text-mist">{card.front}</p>
             <p className="mt-4 text-[20px] leading-snug font-semibold tracking-[-0.02em] sm:text-[22px]">{card.back}</p>
             {typed.trim() ? (
@@ -219,9 +219,10 @@ function Review() {
   );
 }
 
-function Face({ children, className, nb, card, learning }: { children: React.ReactNode; className?: string; nb?: Notebook; card: CardT; learning: boolean }) {
+function Face({ children, className, nb, card, learning, hidden }: { children: React.ReactNode; className?: string; nb?: Notebook; card: CardT; learning: boolean; hidden?: boolean }) {
+  // The face you cannot see is hidden from screen readers too, so the answer is not read out early.
   return (
-    <Card className={clsx('soft-shadow flex flex-col p-6 sm:p-8', className)}>
+    <Card className={clsx('soft-shadow flex flex-col p-6 sm:p-8', className)} aria-hidden={hidden || undefined}>
       <div className="mb-5 flex items-center justify-between gap-3">
         {/* The topic can give the answer away, so the front shows only the notebook. */}
         <Eyebrow className="truncate">{nb?.title ?? 'Card'}</Eyebrow>

@@ -37,9 +37,17 @@ export async function extractPdf(file: File, onProgress?: (done: number, total: 
     out.push(pageText);
     onProgress?.(p, pages);
   }
+  // A file name like "upload-81d4..." or "document (3)" says nothing. Use the PDF's own title, or its first line.
+  let title = file.name.replace(/\.pdf$/i, '').trim();
+  if (/^(upload|document|file|scan|download|untitled|doc|pdf)?[\s_-]*[\da-f-]{6,}$|^(upload|document|file|scan|download|untitled|doc)[\s_()\d-]*$/i.test(title) || !title) {
+    const meta = await doc.getMetadata().catch(() => null);
+    const metaTitle = String((meta?.info as { Title?: unknown } | undefined)?.Title ?? '').trim();
+    const firstLine = out.join('\n').split('\n').map((l) => l.trim()).find((l) => l.length > 3 && l.length < 120);
+    title = metaTitle && !/^(untitled|microsoft word)/i.test(metaTitle) ? metaTitle : firstLine ?? title;
+  }
   await task.destroy();
   const text = out.join('\n\n').replace(/[ \t]+/g, ' ').slice(0, MAX_CHARS);
-  return { title: file.name.replace(/\.pdf$/i, ''), text, pages: doc.numPages, kind: 'pdf' };
+  return { title: title.slice(0, 120), text, pages: doc.numPages, kind: 'pdf' };
 }
 
 export async function extractFile(file: File, onProgress?: (done: number, total: number) => void): Promise<Extracted> {

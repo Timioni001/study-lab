@@ -7,7 +7,7 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://upload.wikimedia.org",
+  "img-src 'self' data: blob: https://*.wikimedia.org",
   "font-src 'self' data:",
   `connect-src 'self'${dev ? ' ws:' : ''}`,
   "worker-src 'self' blob:",

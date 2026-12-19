@@ -39,7 +39,14 @@ function NotebookPage() {
   const router = useRouter();
   const nb = useNotebook(id);
   const cards = useCards(id) ?? [];
-  const [tab, setTab] = useState<TabId>('guide');
+  const [tab, setTabState] = useState<TabId>('guide');
+  const tabsTop = useRef<HTMLDivElement>(null);
+  // When the tab bar is stuck to the top, a new tab would open part way down. Bring its top into view.
+  const setTab = (t: TabId) => {
+    setTabState(t);
+    const el = tabsTop.current;
+    if (el && el.getBoundingClientRect().top < 0) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 76 });
+  };
   const [step, setStep] = useState<Step | null>(null);
   const [menu, setMenu] = useState(false);
   const started = useRef(false);
@@ -78,7 +85,7 @@ function NotebookPage() {
           {menu ? (
             <div className="absolute right-0 z-20 mt-1 w-48 rounded-2xl border border-line bg-surface p-1 shadow-[0_18px_40px_-20px_rgba(11,11,12,.35)]">
               <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13.5px] text-foreground hover:bg-muted"
-                onClick={async () => { if (confirm(`Delete "${nb.title}" and its ${cards.length} cards? This cannot be undone.`)) { await deleteNotebook(nb.id); router.push('/'); } }}>
+                onClick={async () => { if (confirm(`Delete "${nb.title}" and its ${cards.length} card${cards.length === 1 ? '' : 's'}? This cannot be undone.`)) { await deleteNotebook(nb.id); router.push('/'); } }}>
                 <Trash2 className="size-4" /> Delete notebook
               </button>
             </div>
@@ -91,7 +98,7 @@ function NotebookPage() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <Pill>{nb.sources.length} source{nb.sources.length === 1 ? '' : 's'}</Pill>
-              <Pill>{cards.length} cards</Pill>
+              <Pill>{cards.length} card{cards.length === 1 ? '' : 's'}</Pill>
               {nb.guide ? <Pill tone={nb.guide.engine === 'ai' ? 'accent' : 'plain'}>{nb.guide.engine === 'ai' ? 'AI study set' : 'Built-in generator'}</Pill> : null}
             </div>
             <textarea
@@ -117,6 +124,7 @@ function NotebookPage() {
 
       {step ? <BuildProgress step={step} /> : null}
 
+      <div ref={tabsTop} aria-hidden />
       <div className="no-scrollbar sticky top-[72px] z-30 -mx-4 mt-5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="inline-flex gap-1 rounded-full border border-border/70 bg-card/85 p-1 shadow-[0_8px_24px_-16px_rgb(0_0_0/.3)] backdrop-blur-xl">
           {TABS.map((t) => (

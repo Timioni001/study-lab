@@ -56,7 +56,7 @@ export function RefsView({ nb }: { nb: Notebook }) {
         <div className="grid gap-3 md:grid-cols-2">
           {refs.wiki.map((w) => (
             <Card key={w.url} className="flex gap-4 p-5">
-              {safeUrl(w.thumbnail) ? <img src={safeUrl(w.thumbnail)} alt="" className="size-16 shrink-0 rounded-2xl object-cover" loading="lazy" /> : null}
+              {safeUrl(w.thumbnail) ? <img src={safeUrl(w.thumbnail)} alt="" className="size-16 shrink-0 rounded-2xl object-cover" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : null}
               <div className="min-w-0">
                 <a href={safeUrl(w.url)} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-[16px] font-semibold tracking-[-0.02em] hover:underline">{w.title}<ExternalLink className="size-3.5 text-fog" /></a>
                 {w.description ? <p className="text-[12.5px] text-fog">{w.description}</p> : null}
