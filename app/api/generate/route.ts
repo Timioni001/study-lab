@@ -4,7 +4,7 @@ import { prompts } from '@/lib/prompts';
 import { sample } from '@/lib/local';
 
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 type Body =
   | { kind: 'guide'; title: string; text: string }

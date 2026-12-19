@@ -38,7 +38,9 @@ async function gemini(key: string, system: string, user: string): Promise<string
         contents: [{ role: 'user', parts: [{ text: user }] }],
         generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
       }),
-    });
+      signal: AbortSignal.timeout(120_000),
+    }).catch((e) => { last = `${model}: ${e?.name === 'TimeoutError' ? 'timed out' : 'network error'}`; return null; });
+    if (!res) continue;
     if (res.status === 404 || res.status === 400 && (await res.clone().text()).includes('not found')) { last = `${model} not available`; continue; }
     if (res.status === 429) throw new ModelError('The free AI quota is used up for now. Try again in a minute, or switch to the built-in generator.', 429);
     if (res.status === 401 || res.status === 403) throw new ModelError('The Gemini key was refused. Check it in Settings.', 401);
