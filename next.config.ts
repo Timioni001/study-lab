@@ -21,6 +21,8 @@ const csp = [
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Each deploy gets its own offline cache, so old files are cleared once the new ones are saved.
+  env: { NEXT_PUBLIC_BUILD: (process.env.VERCEL_GIT_COMMIT_SHA ?? 'local').slice(0, 8) },
   poweredByHeader: false,
   async headers() {
     return [
@@ -35,6 +37,10 @@ const config: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()' },
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
         ],
+      },
+      {
+        source: '/sw.js',
+        headers: [{ key: 'Cache-Control', value: 'no-cache' }],
       },
       {
         // API answers are personal to the request and must never be cached by a shared cache.

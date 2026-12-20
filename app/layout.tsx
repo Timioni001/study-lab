@@ -4,6 +4,7 @@ import { GeistMono } from 'geist/font/mono';
 import { Nav } from '@/components/Nav';
 import { Toaster } from '@/components/Toast';
 import { Footer } from '@/components/Footer';
+import { Offline } from '@/components/Offline';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import './globals.css';
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1120px] px-4 pt-20 pb-32 outline-none sm:px-6 sm:pt-24 md:pb-16">{children}</main>
           <Footer />
           <Toaster />
+          <Offline />
         </TooltipProvider>
       </body>
     </html>

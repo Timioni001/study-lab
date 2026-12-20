@@ -106,7 +106,8 @@ export interface Verdict { verdict: 'correct' | 'partly' | 'wrong'; feedback?: s
 export async function gradeAnswer(question: string, expected: string, given: string): Promise<Verdict> {
   const s = matchScore(given, expected);
   if (s >= 0.99) return { verdict: 'correct' };
-  if (!(await aiAvailable())) return { verdict: s >= 0.6 ? 'partly' : 'wrong' };
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (offline || !(await aiAvailable())) return { verdict: s >= 0.6 ? 'partly' : 'wrong' };
   try {
     const r = await call<Verdict>({ kind: 'grade', question, expected, given });
     return r.verdict ? r : { verdict: s >= 0.6 ? 'partly' : 'wrong' };
