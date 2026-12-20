@@ -22,10 +22,12 @@ export default function SettingsPage() {
       <Card className="p-6">
         <div className="flex items-center justify-between gap-3">
           <Eyebrow>AI generator</Eyebrow>
-          {userKey ? <Pill tone="ok">Your key</Pill> : server?.ai ? <Pill tone="ok">On ({server.provider})</Pill> : <Pill>Built-in only</Pill>}
+          {userKey ? <Pill tone="ok">Your key</Pill> : !server ? <Pill>Checking</Pill> : server.ai ? <Pill tone="ok">On ({server.provider})</Pill> : <Pill>Built-in only</Pill>}
         </div>
         <p className="mt-2 text-[14px] leading-relaxed text-mist">
-          {server?.ai && !userKey
+          {!server && !userKey
+            ? 'Checking whether this site has an AI key.'
+            : server?.ai && !userKey
             ? 'This site has an AI key, so study guides, cards and grading use AI. You can still add your own key below.'
             : 'Without a key, Study Lab uses a built-in generator that runs in your browser. It works, but AI cards and guides are much better. A free key takes a minute to get.'}
         </p>

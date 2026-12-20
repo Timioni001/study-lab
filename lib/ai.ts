@@ -15,14 +15,15 @@ export async function aiAvailable(): Promise<boolean> {
   return (await serverStatus()).ai;
 }
 
-async function call<T>(body: Record<string, unknown>): Promise<T> {
+async function call<T>(body: Record<string, unknown>, opts: { timeoutMs?: number; wait?: boolean } = {}): Promise<T> {
   const s = await getSettings();
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (s.geminiKey) headers['x-gemini-key'] = s.geminiKey;
   if (s.groqKey) headers['x-groq-key'] = s.groqKey;
-  let res = await fetch('/api/generate', { method: 'POST', headers, body: JSON.stringify(body) });
+  const signal = opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined;
+  let res = await fetch('/api/generate', { method: 'POST', headers, body: JSON.stringify(body), signal });
   // Free keys allow only a few requests a minute. Wait for the limit to reset and try once more.
-  if (res.status === 429) {
+  if (res.status === 429 && opts.wait !== false) {
     await new Promise((r) => setTimeout(r, 30_000));
     res = await fetch('/api/generate', { method: 'POST', headers, body: JSON.stringify(body) });
   }
@@ -109,7 +110,8 @@ export async function gradeAnswer(question: string, expected: string, given: str
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
   if (offline || !(await aiAvailable())) return { verdict: s >= 0.6 ? 'partly' : 'wrong' };
   try {
-    const r = await call<Verdict>({ kind: 'grade', question, expected, given });
+    // A review should never stall on the grader. If it is slow or busy, the local check decides.
+    const r = await call<Verdict>({ kind: 'grade', question, expected, given }, { timeoutMs: 12_000, wait: false });
     return r.verdict ? r : { verdict: s >= 0.6 ? 'partly' : 'wrong' };
   } catch {
     return { verdict: s >= 0.6 ? 'partly' : 'wrong' };

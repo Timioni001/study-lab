@@ -1,4 +1,6 @@
+'use client';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ArrowUpRight, Globe } from 'lucide-react';
 import { AUTHOR } from '@/lib/site';
 import { Logo } from './Logo';
@@ -23,6 +25,8 @@ const SOCIAL = [
 ].filter((s) => s.href);
 
 export function Footer() {
+  // A review session is a focus screen. The footer would sit right under the grade buttons.
+  if (usePathname()?.startsWith('/review')) return null;
   return (
     <footer className="mx-auto w-full max-w-[1120px] px-4 pb-28 sm:px-6 md:pb-10">
       <div className="scan rounded-[32px] p-6 sm:p-10">

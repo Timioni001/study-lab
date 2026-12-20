@@ -116,9 +116,9 @@ function parseJson<T>(raw: string): T | null {
   return null;
 }
 
-export async function completeJson<T>(keys: Keys, system: string, user: string): Promise<T> {
+export async function completeJson<T>(keys: Keys, system: string, user: string, budgetMs = BUDGET_MS): Promise<T> {
   // A long answer sometimes comes back with broken JSON. Asking again almost always fixes it.
-  const deadline = Date.now() + BUDGET_MS;
+  const deadline = Date.now() + budgetMs;
   const ask = () => (keys.gemini ? gemini(deadline, keys.gemini, system, user) : keys.groq ? groq(deadline, keys.groq, system, user) : null);
   for (let attempt = 0; attempt < 2 && (attempt === 0 || left(deadline) > 30_000); attempt++) {
     const raw = await ask();

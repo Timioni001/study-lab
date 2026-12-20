@@ -39,7 +39,8 @@ export async function POST(req: Request) {
       case 'recall': p = prompts.recall(clip(body.recall, 8000), (Array.isArray(body.keyPoints) ? body.keyPoints : []).slice(0, 20).map((k) => clip(k, 400)), clip(body.title, 200)); break;
       default: return NextResponse.json({ error: 'Unknown kind' }, { status: 400 });
     }
-    const data = await completeJson<Record<string, unknown>>(keys, p.system, p.user);
+    // Grading happens mid-review, so it gets one quick try instead of the full fallback chain.
+    const data = await completeJson<Record<string, unknown>>(keys, p.system, p.user, body.kind === 'grade' ? 20_000 : undefined);
     return NextResponse.json(data);
   } catch (e) {
     const status = e instanceof ModelError ? e.status : 500;
