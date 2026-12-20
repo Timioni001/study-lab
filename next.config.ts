@@ -5,7 +5,7 @@ const dev = process.env.NODE_ENV !== 'production';
 // The app only talks to its own API. Images may come from Wikipedia thumbnails.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.wikimedia.org",
   "font-src 'self' data:",

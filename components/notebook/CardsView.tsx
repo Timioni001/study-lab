@@ -8,6 +8,8 @@ import { generateCards } from '@/lib/ai';
 import { daysBetween, today } from '@/lib/srs';
 import { Button, Card, Empty, Pill, Sheet, Spinner } from '../ui';
 import { toast } from '../Toast';
+import { ImportDeck, importedNote } from '../ImportDeck';
+import type { ImportResult } from '@/lib/deck-import';
 
 const TYPE_LABEL: Record<CardType, string> = { qa: 'Question', cloze: 'Fill the gap', why: 'Why' };
 
@@ -26,6 +28,11 @@ export function CardsView({ nb, cards }: { nb: Notebook; cards: CardT[] }) {
     toast(r.note ?? (n ? `Added ${n} new cards.` : 'No new cards found. Add another source for more.'), r.note ? 'warn' : 'ok');
   }
 
+  async function imported(r: ImportResult) {
+    const n = await addCards(nb.id, r.cards);
+    toast(importedNote(n, r.cards.length, r.skipped), n ? 'ok' : 'info');
+  }
+
   function exportCsv() {
     const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
     const csv = cards.map((c) => [c.front, c.back, c.topic ?? ''].map(esc).join(',')).join('\n');
@@ -40,6 +47,7 @@ export function CardsView({ nb, cards }: { nb: Notebook; cards: CardT[] }) {
       <Empty title="No flashcards yet" text="Make cards from your sources, or write your own. Writing a card yourself is a small act of recall too.">
         <Button onClick={more} disabled={busy || !nb.sources.length}>{busy ? <Spinner /> : <Sparkles className="size-4" />} Make cards</Button>
         <Button variant="line" onClick={() => setEdit('new')}><Plus className="size-4" /> Write one</Button>
+        <ImportDeck onCards={imported} size="md" variant="line" label="Import Anki or CSV" />
         <EditCard nb={nb} card={edit} onClose={() => setEdit(null)} />
       </Empty>
     );
@@ -61,6 +69,7 @@ export function CardsView({ nb, cards }: { nb: Notebook; cards: CardT[] }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" onClick={more} disabled={busy}>{busy ? <Spinner /> : <Sparkles className="size-3.5" />} More cards</Button>
         <Button size="sm" variant="line" onClick={() => setEdit('new')}><Plus className="size-3.5" /> Write a card</Button>
+        <ImportDeck onCards={imported} label="Import" />
         <Button size="sm" variant="ghost" onClick={exportCsv}><Download className="size-3.5" /> Export for Anki</Button>
       </div>
 

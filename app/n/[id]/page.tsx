@@ -39,7 +39,7 @@ function NotebookPage() {
   const router = useRouter();
   const nb = useNotebook(id);
   const cards = useCards(id) ?? [];
-  const [tab, setTabState] = useState<TabId>('guide');
+  const [tab, setTabState] = useState<TabId>(() => (search.get('tab') === 'cards' ? 'cards' : 'guide'));
   const tabsTop = useRef<HTMLDivElement>(null);
   // When the tab bar is stuck to the top, a new tab would open part way down. Bring its top into view.
   const setTab = (t: TabId) => {

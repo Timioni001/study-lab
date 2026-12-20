@@ -61,7 +61,7 @@ export async function saveCards(notebookId: string, cards: Card[]): Promise<void
   emit();
 }
 
-export async function addCards(notebookId: string, items: Pick<Card, 'front' | 'back' | 'type' | 'topic'>[]): Promise<number> {
+export async function addCards(notebookId: string, items: (Pick<Card, 'front' | 'back' | 'type' | 'topic'> & { srs?: Card['srs'] })[]): Promise<number> {
   const existing = await getCards(notebookId);
   const seen = new Set(existing.map((c) => c.front.trim().toLowerCase()));
   const fresh: Card[] = [];
@@ -69,7 +69,7 @@ export async function addCards(notebookId: string, items: Pick<Card, 'front' | '
     const key = it.front.trim().toLowerCase();
     if (!it.front.trim() || !it.back.trim() || seen.has(key)) continue;
     seen.add(key);
-    fresh.push({ ...it, id: uid(), notebookId, createdAt: Date.now(), srs: newSrs() });
+    fresh.push({ ...it, id: uid(), notebookId, createdAt: Date.now(), srs: it.srs ?? newSrs() });
   }
   await saveCards(notebookId, [...existing, ...fresh]);
   return fresh.length;
@@ -155,6 +155,10 @@ function cleanCards(list: unknown, notebookId: string): Card[] {
       // A card with a broken schedule is kept but starts fresh, so it still shows up in review.
       const ok = states.has(r.state) && isStr(r.due) && day.test(r.due) && isNum(r.interval) && r.interval >= 0
         && isNum(r.ef) && r.ef >= 1.3 && r.ef <= 5 && isNum(r.reps) && isNum(r.lapses) && isNum(r.streak);
+      if (ok) {
+        if (!(isNum(r.s) && r.s > 0)) delete r.s;
+        if (!(isNum(r.d) && r.d >= 1 && r.d <= 10)) delete r.d;
+      }
       return { ...c, notebookId, srs: ok ? r : newSrs(today()) };
     }) as Card[];
 }
