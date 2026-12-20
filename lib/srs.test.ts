@@ -24,12 +24,38 @@ test('a miss in the first session resets the count', () => {
   assert.equal(s.streak, 0);
 });
 
-test('SM-2 intervals: 1 day, 6 days, then times EF', () => {
-  let s: Srs = { ...newSrs(DAY), state: 'review', reps: 1, interval: 1 };
-  s = answer(s, 4, { day: DAY }).srs;
-  assert.equal(s.interval, 6);
-  s = answer(s, 4, { day: DAY }).srs;
-  assert.equal(s.interval, 15);
+test('FSRS gaps grow after each correct answer', () => {
+  let s: Srs = { ...newSrs(DAY), state: 'review', reps: 1, interval: 1, s: 3, d: 5, last: Date.parse(DAY) };
+  let day = DAY; const gaps: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    day = addDays(day, s.interval);
+    s = answer(s, 4, { day }).srs;
+    gaps.push(s.interval);
+  }
+  for (let i = 1; i < gaps.length; i++) assert.ok(gaps[i] > gaps[i - 1], `gaps ${gaps}`);
+});
+
+test('higher retention means shorter gaps', () => {
+  const s: Srs = { ...newSrs(DAY), state: 'review', reps: 3, interval: 10, s: 10, d: 5 };
+  const day = addDays(DAY, 10);
+  const lo = answer(s, 4, { day, retention: 0.8 }).srs.interval;
+  const hi = answer(s, 4, { day, retention: 0.95 }).srs.interval;
+  assert.ok(hi < lo, `${hi} < ${lo}`);
+});
+
+test('easy beats good beats hard', () => {
+  const s: Srs = { ...newSrs(DAY), state: 'review', reps: 3, interval: 10, s: 10, d: 5 };
+  const day = addDays(DAY, 10);
+  const [h, g, e] = ([3, 4, 5] as const).map((q) => answer(s, q, { day }).srs.interval);
+  assert.ok(h <= g && g < e, `${h} ${g} ${e}`);
+});
+
+test('old SM-2 cards keep working', () => {
+  const s: Srs = { state: 'review', ef: 2.5, interval: 15, reps: 3, lapses: 0, due: DAY, streak: 0 };
+  const o = answer(s, 4, { day: DAY });
+  assert.equal(o.again, false);
+  assert.ok(o.srs.interval > 15 && Number.isFinite(o.srs.interval));
+  assert.ok(o.srs.s! > 0 && o.srs.d! >= 1 && o.srs.d! <= 10);
 });
 
 test('a miss in review resets to one day', () => {

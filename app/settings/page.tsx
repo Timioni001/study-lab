@@ -59,6 +59,16 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="p-6">
+        <Eyebrow>How much to remember</Eyebrow>
+        <p className="mt-2 text-[14px] text-mist">The share of cards you want to still know when they come back. Higher means more reviews with shorter gaps. 90% suits most people.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {[0.8, 0.85, 0.9, 0.95].map((r) => (
+            <button key={r} onClick={() => saveSettings({ ...s, retention: r })} className={(s.retention ?? 0.9) === r ? 'rounded-full bg-ink px-4 py-2 text-[14px] text-white' : 'rounded-full bg-surface-2 px-4 py-2 text-[14px] text-mist'}>{Math.round(r * 100)}%</button>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="p-6">
         <Eyebrow>Your data</Eyebrow>
         <p className="mt-2 text-[14px] text-mist">Everything lives in this browser. Back it up, or move it to another device.</p>
         <div className="mt-4 flex flex-wrap gap-2">

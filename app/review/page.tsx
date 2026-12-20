@@ -46,6 +46,7 @@ function Review() {
   const [feedback, setFeedback] = useState<string>();
   const revealingRef = useRef(false);
   const gradingRef = useRef(false);
+  const [retention, setRetention] = useState<number>();
 
   useEffect(() => {
     (async () => {
@@ -57,7 +58,7 @@ function Review() {
       const fresh = cards.filter((c) => c.srs.state === 'new').slice(0, s.newPerDay);
       // Due first (the steepest loss comes first), then new, each mixed across notebooks and topics.
       const q = [...interleave(due), ...interleave(fresh)];
-      setBooks(map); setQueue(q); setTotal(q.length);
+      setBooks(map); setQueue(q); setTotal(q.length); setRetention(s.retention);
     })();
   }, [only]);
 
@@ -90,7 +91,7 @@ function Review() {
     gradingRef.current = true;
     try {
       const nb = books[card.notebookId];
-      const out = answer(card.srs, g, { examDate: nb?.examDate });
+      const out = answer(card.srs, g, { examDate: nb?.examDate, retention });
       const next = { ...card, srs: out.srs };
       await updateCard(next);
       const firstTry = !seen.has(card.id);
@@ -116,7 +117,7 @@ function Review() {
     const nb = books[card.notebookId];
     const o: Record<number, string> = {};
     for (const { g } of GRADES) {
-      const r = answer(card.srs, g, { examDate: nb?.examDate });
+      const r = answer(card.srs, g, { examDate: nb?.examDate, retention });
       o[g] = r.again ? (r.correct ? `${r.srs.streak}/${FIRST_SESSION_CRITERION}` : 'again now') : gapLabel(daysBetween(today(), r.srs.due));
     }
     return o;

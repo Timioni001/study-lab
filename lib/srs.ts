@@ -1,10 +1,12 @@
 // The review schedule. It follows the guide "How to learn any skill faster and forget less":
-// - Rule 07: SM-2 intervals. I(1)=1 day, I(2)=6 days, then I(n)=I(n-1)*EF. EF starts at 2.5,
-//   falls when an answer was hard and never goes below 1.3. A miss starts again at 1 day.
+// - Rule 07: widen the gap after each correct answer and reset it after a miss. The gaps come
+//   from FSRS (lib/fsrs.ts), which predicts when each card drops to your chosen retention.
+//   The first review after learning is always the next day, because the steepest loss comes first.
 // - Rule 08: successive relearning. A new card must be right 3 times in its first session,
 //   then once in each later session.
 // - Rule 06: when an exam date is set, the gap never grows past about a third of the time left.
 import type { Card, Grade, Srs } from './types.ts';
+import { DEFAULT_RETENTION, forgetStability, initDifficulty, initStability, intervalFor, nextDifficulty, recallStability, retrievability, shortTermStability, type Rating } from './fsrs.ts';
 
 export const FIRST_SESSION_CRITERION = 3;
 export const LATER_SESSION_CRITERION = 1;
@@ -56,64 +58,73 @@ export interface Outcome {
   correct: boolean;
 }
 
-/** Apply one answer. `inSession` cards that miss come back in the same session. */
-export function answer(srs: Srs, q: Grade, opts: { day?: string; examDate?: string } = {}): Outcome {
+const RATING: Record<Grade, Rating> = { 0: 1, 3: 2, 4: 3, 5: 4 };
+
+/** Cards made before FSRS have only SM-2 numbers. Estimate a memory state from them. */
+function memory(s: Srs): { st: number; df: number } | null {
+  if (s.s && s.d) return { st: s.s, df: s.d };
+  if (s.state === 'review' || s.state === 'relearning') {
+    return { st: Math.max(1, s.interval || 1), df: Math.min(10, Math.max(1, 11 - 4 * ((s.ef ?? START_EF) - MIN_EF))) };
+  }
+  return null;
+}
+
+/** Day of the last answer, for how long the card has been resting. */
+function lastDay(s: Srs): string {
+  return s.last ? today(new Date(s.last)) : addDays(s.due, -(s.interval || 0));
+}
+
+/** Apply one answer. Cards that miss, or are still being learned, come back in the same session. */
+export function answer(srs: Srs, q: Grade, opts: { day?: string; examDate?: string; retention?: number } = {}): Outcome {
   const day = opts.day ?? today();
+  const retention = opts.retention ?? DEFAULT_RETENTION;
+  const g = RATING[q];
   const correct = q >= 3;
   const s: Srs = { ...srs, last: Date.now() };
+  const mem = memory(srs);
 
-  if (s.state === 'new' || s.state === 'learning') {
-    s.state = 'learning';
+  if (s.state === 'new' || s.state === 'learning' || s.state === 'relearning') {
+    const relearn = s.state === 'relearning';
+    if (!mem) { s.s = initStability(g); s.d = initDifficulty(g); }
+    else { s.s = shortTermStability(mem.st, g); s.d = nextDifficulty(mem.df, g); }
+    if (!relearn) s.state = 'learning';
     if (!correct) {
       s.streak = 0;
-      s.ef = nextEf(s.ef, q);
       return { srs: s, again: true, correct };
     }
     s.streak += 1;
-    if (q === 3) s.ef = nextEf(s.ef, q);
-    if (s.streak < FIRST_SESSION_CRITERION) return { srs: s, again: true, correct };
-    // Graduated: first review tomorrow.
+    if (s.streak < (relearn ? LATER_SESSION_CRITERION : FIRST_SESSION_CRITERION)) return { srs: s, again: true, correct };
+    // Learned. It comes back tomorrow (rule 01; after a miss the gap starts again, rule 07).
+    // From then on FSRS picks the gaps from the stability it has tracked.
     s.state = 'review';
-    s.reps = 1;
+    s.reps = relearn ? s.reps : 1;
     s.interval = capForExam(1, day, opts.examDate);
     s.due = addDays(day, s.interval);
     s.streak = 0;
     return { srs: s, again: false, correct };
   }
 
-  if (s.state === 'relearning') {
-    if (!correct) {
-      s.streak = 0;
-      return { srs: s, again: true, correct };
-    }
-    s.streak += 1;
-    if (s.streak < LATER_SESSION_CRITERION) return { srs: s, again: true, correct };
-    s.state = 'review';
-    s.reps = 1;
-    s.interval = 1;
-    s.due = addDays(day, 1);
-    s.streak = 0;
-    return { srs: s, again: false, correct };
-  }
-
   // Review state.
-  s.ef = nextEf(s.ef, q);
+  const m = mem ?? { st: Math.max(1, s.interval || 1), df: 5 };
+  const r = retrievability(daysBetween(lastDay(srs), day), m.st);
+  s.d = nextDifficulty(m.df, g);
   if (!correct) {
     // A miss resets the gap (rule 07) and the card is relearned now.
+    s.s = forgetStability(m.df, m.st, r);
     s.lapses += 1;
-    s.reps = 0;
     s.interval = 1;
     s.state = 'relearning';
     s.streak = 0;
     s.due = day;
     return { srs: s, again: true, correct };
   }
+  s.s = recallStability(m.df, m.st, r, g);
   s.reps += 1;
-  if (s.reps === 1) s.interval = 1;
-  else if (s.reps === 2) s.interval = 6;
-  else s.interval = Math.round(s.interval * s.ef);
-  if (q === 5 && s.reps > 2) s.interval = Math.round(s.interval * 1.15);
-  s.interval = capForExam(s.interval, day, opts.examDate);
+  let next = intervalFor(s.s, retention);
+  // Easy is never shorter than Good, and Hard never longer, for the same card on the same day.
+  if (g === 4) next = Math.max(next, intervalFor(recallStability(m.df, m.st, r, 3), retention) + 1);
+  if (g === 2) next = Math.min(next, intervalFor(recallStability(m.df, m.st, r, 3), retention));
+  s.interval = capForExam(next, day, opts.examDate);
   s.due = addDays(day, s.interval);
   return { srs: s, again: false, correct };
 }

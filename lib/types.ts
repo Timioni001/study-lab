@@ -72,6 +72,10 @@ export interface Srs {
   /** Correct answers in the current session, for the relearning criterion. */
   streak: number;
   last?: number;
+  /** FSRS stability in days. Missing on cards made before FSRS. */
+  s?: number;
+  /** FSRS difficulty, 1 to 10. */
+  d?: number;
 }
 
 export interface Card {
@@ -87,7 +91,7 @@ export interface Card {
 
 export interface ReviewLog { at: number; cardId: string; notebookId: string; correct: boolean; grade: Grade; firstTry: boolean }
 
-/** SM-2 quality: 0 again, 3 hard, 4 good, 5 easy. */
+/** Answer quality: 0 again, 3 hard, 4 good, 5 easy. */
 export type Grade = 0 | 3 | 4 | 5;
 
 export interface Settings {
@@ -95,4 +99,6 @@ export interface Settings {
   groqKey?: string;
   newPerDay: number;
   name?: string;
+  /** Share of cards you want to still know when they come due. FSRS sets the gaps from it. */
+  retention?: number;
 }

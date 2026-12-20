@@ -19,7 +19,7 @@ It is built on the guide **How to learn any skill faster and forget less** by [@
 | Rule from the guide | What Study Lab does |
 | --- | --- |
 | Recall before you review | Every card asks for your answer first |
-| Widen the gap after a correct answer, reset it after a miss | SM-2: 1 day, 6 days, then times the ease factor (starts 2.5, never below 1.3) |
+| Widen the gap after a correct answer, reset it after a miss | FSRS: each gap comes from the card's stability and your chosen retention (80 to 95%). First gap 1 day, a miss starts again at 1 day |
 | Right three times in the first session, then once in each later session | New cards stay in the session until you get them right 3 times |
 | Choose the gap from the date you need it | Set "Need it by" and gaps stay under a third of the time left |
 | Mix the types that are easy to confuse | Reviews interleave notebooks and topics |
