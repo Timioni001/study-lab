@@ -21,6 +21,7 @@ export function CardsView({ nb, cards }: { nb: Notebook; cards: CardT[] }) {
   const shown = useMemo(() => cards.filter((c) => (type === 'all' || c.type === type) && (c.front + c.back).toLowerCase().includes(q.toLowerCase())), [cards, q, type]);
 
   async function more() {
+    if (!nb.sources.length) { toast('Add a source in the Sources tab first. New cards are made from your sources.', 'info'); return; }
     setBusy(true);
     const r = await generateCards(nb, cards, 15);
     const n = await addCards(nb.id, r.data);
