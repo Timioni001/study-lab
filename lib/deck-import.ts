@@ -14,7 +14,10 @@ export async function importDeckFile(file: File): Promise<ImportResult> {
   if (file.size > MAX_BYTES) throw new Error('That file is over 200 MB. Export the deck without media and try again.');
   const name = file.name.replace(/\.(apkg|colpkg|csv|tsv|txt)$/i, '').trim() || 'Imported deck';
   const lower = file.name.toLowerCase();
-  if (lower.endsWith('.apkg') || lower.endsWith('.colpkg')) return { title: name, ...(await fromApkg(new Uint8Array(await file.arrayBuffer()))) };
+  if (lower.endsWith('.apkg') || lower.endsWith('.colpkg')) {
+    const r = await fromApkg(new Uint8Array(await file.arrayBuffer()));
+    return { title: r.deck ?? name, cards: r.cards, skipped: r.skipped };
+  }
   return { title: name, ...fromText(await file.text()) };
 }
 
@@ -113,9 +116,9 @@ export function fromText(text: string): { cards: ImportedCard[]; skipped: number
 
 // ---------- .apkg ----------
 
-interface AnkiCard { nid: number; ord: number; type: number; queue: number; due: number; ivl: number; factor: number; reps: number; lapses: number }
+interface AnkiCard { did?: number; nid: number; ord: number; type: number; queue: number; due: number; ivl: number; factor: number; reps: number; lapses: number }
 
-export async function fromApkg(bytes: Uint8Array, wasm = '/sql-wasm.wasm'): Promise<{ cards: ImportedCard[]; skipped: number }> {
+export async function fromApkg(bytes: Uint8Array, wasm = '/sql-wasm.wasm'): Promise<{ cards: ImportedCard[]; skipped: number; deck?: string }> {
   const { unzipSync } = await import('fflate');
   let files: Record<string, Uint8Array>;
   try {
@@ -160,9 +163,27 @@ export async function fromApkg(bytes: Uint8Array, wasm = '/sql-wasm.wasm'): Prom
       });
       if (out.length >= MAX_CARDS) break;
     }
-    return { cards: out.slice(0, MAX_CARDS), skipped };
+    return { cards: out.slice(0, MAX_CARDS), skipped, deck: deckName(d, rows) };
   } finally {
     d.close();
+  }
+}
+
+/** The name of the deck most cards belong to, from either collection format. */
+function deckName(_d: unknown, rows: <T>(sql: string) => T[]): string | undefined {
+  try {
+    const top = rows<{ did: number }>('select did from cards group by did order by count(*) desc limit 1')[0]?.did;
+    if (top == null) return undefined;
+    let name: string | undefined;
+    try { name = rows<{ name: string }>(`select name from decks where id = ${Number(top)}`)[0]?.name; } catch { /* older format */ }
+    if (!name) {
+      const json = rows<{ decks: string }>('select decks from col')[0]?.decks;
+      name = json ? JSON.parse(json)?.[String(top)]?.name : undefined;
+    }
+    name = name?.split(/\x1f|::/).pop()?.trim();
+    return name && name !== 'Default' ? name.slice(0, 120) : undefined;
+  } catch {
+    return undefined;
   }
 }
 
