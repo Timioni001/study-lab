@@ -10,7 +10,7 @@ export const maxDuration = 180;
 type Body =
   | { kind: 'guide'; title: string; text: string }
   | { kind: 'cards'; title: string; text: string; n?: number; existing?: string[] }
-  | { kind: 'quiz'; title: string; text: string; n?: number }
+  | { kind: 'quiz'; title: string; text: string; n?: number; only?: 'mcq' | 'short' }
   | { kind: 'ask'; question: string; passages: { id: number; title: string; text: string }[] }
   | { kind: 'grade'; question: string; expected: string; given: string }
   | { kind: 'recall'; title: string; recall: string; keyPoints: string[] };
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     switch (body.kind) {
       case 'guide': p = prompts.guide(sample(clip(body.text, MAX_BYTES), limit), clip(body.title, 200)); break;
       case 'cards': p = prompts.cards(sample(clip(body.text, MAX_BYTES), limit), clip(body.title, 200), Math.min(40, Math.max(5, Number(body.n) || 20)), (Array.isArray(body.existing) ? body.existing : []).slice(0, 400).map((e) => clip(e, 120))); break;
-      case 'quiz': p = prompts.quiz(sample(clip(body.text, MAX_BYTES), limit), clip(body.title, 200), Math.min(25, Math.max(5, Number(body.n) || 10))); break;
+      case 'quiz': p = prompts.quiz(sample(clip(body.text, MAX_BYTES), limit), clip(body.title, 200), Math.min(25, Math.max(5, Number(body.n) || 10)), body.only === 'mcq' || body.only === 'short' ? body.only : undefined); break;
       case 'ask': p = prompts.ask(clip(body.question, 1000), (Array.isArray(body.passages) ? body.passages : []).slice(0, 8).map((x) => ({ id: Number(x.id), title: clip(x.title, 120), text: clip(x.text, 2000) }))); break;
       case 'grade': p = prompts.grade(clip(body.question, 600), clip(body.expected, 800), clip(body.given, 800)); break;
       case 'recall': p = prompts.recall(clip(body.recall, 8000), (Array.isArray(body.keyPoints) ? body.keyPoints : []).slice(0, 20).map((k) => clip(k, 400)), clip(body.title, 200)); break;

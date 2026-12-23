@@ -4,6 +4,8 @@ import { Download, KeyRound, Upload } from 'lucide-react';
 import { Button, Card, Eyebrow, Pill } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { useSettings } from '@/components/hooks';
+import { ThemePicker } from '@/components/Theme';
+import { download } from '@/lib/download';
 import { exportAll, importAll, saveSettings, wipe, type Backup } from '@/lib/store';
 import { serverStatus } from '@/lib/ai';
 
@@ -18,6 +20,11 @@ export default function SettingsPage() {
   return (
     <div className="rise mx-auto max-w-2xl space-y-4">
       <h1 className="text-[38px] font-semibold tracking-[-0.05em]">Settings</h1>
+
+      <Card className="p-6">
+        <Eyebrow>Theme</Eyebrow>
+        <div className="mt-4"><ThemePicker /></div>
+      </Card>
 
       <Card className="p-6">
         <div className="flex items-center justify-between gap-3">
@@ -52,10 +59,10 @@ export default function SettingsPage() {
 
       <Card className="p-6">
         <Eyebrow>Daily new cards</Eyebrow>
-        <p className="mt-2 text-[14px] text-mist">How many new cards each review session can add. Fewer, spread across days, beats many in one sitting.</p>
+        <p className="mt-2 text-[14px] text-mist">How many new cards you start each day, across all notebooks. Fewer, spread across days, beats many in one sitting. Practice can go past it.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {[10, 20, 30, 50].map((n) => (
-            <button key={n} onClick={() => saveSettings({ ...s, newPerDay: n })} className={s.newPerDay === n ? 'rounded-full bg-ink px-4 py-2 text-[14px] text-white' : 'rounded-full bg-surface-2 px-4 py-2 text-[14px] text-mist'}>{n}</button>
+            <button key={n} onClick={() => saveSettings({ ...s, newPerDay: n })} className={s.newPerDay === n ? 'rounded-full bg-ink px-4 py-2 text-[14px] text-background' : 'rounded-full bg-surface-2 px-4 py-2 text-[14px] text-mist'}>{n}</button>
           ))}
         </div>
       </Card>
@@ -65,21 +72,17 @@ export default function SettingsPage() {
         <p className="mt-2 text-[14px] text-mist">The share of cards you want to still know when they come back. Higher means more reviews with shorter gaps. 90% suits most people.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {[0.8, 0.85, 0.9, 0.95].map((r) => (
-            <button key={r} onClick={() => saveSettings({ ...s, retention: r })} className={(s.retention ?? 0.9) === r ? 'rounded-full bg-ink px-4 py-2 text-[14px] text-white' : 'rounded-full bg-surface-2 px-4 py-2 text-[14px] text-mist'}>{Math.round(r * 100)}%</button>
+            <button key={r} onClick={() => saveSettings({ ...s, retention: r })} className={(s.retention ?? 0.9) === r ? 'rounded-full bg-ink px-4 py-2 text-[14px] text-background' : 'rounded-full bg-surface-2 px-4 py-2 text-[14px] text-mist'}>{Math.round(r * 100)}%</button>
           ))}
         </div>
       </Card>
 
       <Card className="p-6">
         <Eyebrow>Your data</Eyebrow>
-        <p className="mt-2 text-[14px] text-mist">Everything lives in this browser. Back it up, or move it to another device.</p>
+        <p className="mt-2 text-[14px] text-mist">Everything lives in this browser. Back it up, or move it to another device. A backup holds notebooks, cards, notes, tests and history, but not your AI keys. Importing replaces notebooks that are already here with the copies in the file.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="line" onClick={async () => {
-            const b = await exportAll();
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
-            a.download = `study-lab-backup-${new Date().toISOString().slice(0, 10)}.json`;
-            a.click();
+            download(`study-lab-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await exportAll()), 'application/json');
           }}><Download className="size-4" /> Export backup</Button>
           <Button variant="line" onClick={() => file.current?.click()}><Upload className="size-4" /> Import backup</Button>
           <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={async (e) => {
@@ -90,7 +93,7 @@ export default function SettingsPage() {
             catch (err) { toast(err instanceof Error ? err.message : 'That file could not be read.', 'warn'); }
             e.target.value = '';
           }} />
-          <Button variant="ghost" className="!text-foreground" onClick={async () => { if (confirm('Delete every notebook, card and review? This cannot be undone.')) { await wipe(); toast('Everything was deleted.', 'ok'); } }}>Delete everything</Button>
+          <Button variant="ghost" className="!text-foreground" onClick={async () => { if (confirm('Delete every notebook, card, note and review? This cannot be undone.')) { await wipe(); toast('Everything was deleted.', 'ok'); } }}>Delete everything</Button>
         </div>
       </Card>
 

@@ -2,7 +2,7 @@
 // always works: key terms by frequency, cloze cards from the sentences that carry them,
 // definitions from "X is Y" sentences, a study guide from the highest scoring sentences,
 // and keyword retrieval for questions.
-import type { Card, Concept, QuizItem, StudyGuide, Quiz } from './types.ts';
+import type { Card, Concept, QuizItem, QuizKind, StudyGuide, Quiz } from './types.ts';
 
 const STOP = new Set(`across among around toward towards another every still whose whom whether a about above after again against all also am an and any are as at be because been before being below between both but by can could did do does doing down during each either else even ever few for from further had has have having he her here hers herself him himself his how however i if in into is it its itself just least less let like made make many may me might more most much must my myself never no nor not now of off often on once one only or other others our ours ourselves out over own per put rather said same see seen she should since so some such than that the their theirs them themselves then there these they this those though through thus to too two under until up upon us use used uses using very via was we well were what when where whether which while who whom whose why will with within without would yet you your yours yourself also et al figure fig table page pages chapter section eg ie e g i e etc new first second third three four five six seven eight nine ten get got way ways called known within shown show shows`.split(/\s+/));
 
@@ -251,7 +251,7 @@ export function localCards(text: string, n = 24): NewCard[] {
   return cards.slice(0, n + 3);
 }
 
-export function localQuiz(text: string, n = 10): Quiz {
+export function localQuiz(text: string, n = 10, only?: QuizKind): Quiz {
   const sents = sentences(text);
   const terms = keyTerms(text, 40).filter((t) => t.score > 2);
   const ranked = scoreSentences(sents, terms).sort((a, b) => b.score - a.score);
@@ -266,7 +266,7 @@ export function localQuiz(text: string, n = 10): Quiz {
     used.add(hit.i);
     const others = terms.filter((x) => x.term !== t.term && !x.term.includes(t.term) && !t.term.includes(x.term));
     const pool = others.slice(0, 12).sort(() => Math.random() - 0.5).slice(0, 3).map((x) => x.term);
-    if (items.length % 3 === 2 || pool.length < 3) {
+    if (only === 'short' || (!only && items.length % 3 === 2) || pool.length < 3) {
       items.push({ id: crypto.randomUUID(), kind: 'short', q: `Fill the gap: ${q}`, answer: t.term, why: hit.s, topic: cap(t.term) });
     } else {
       const options = [...pool, t.term].sort(() => Math.random() - 0.5);

@@ -57,7 +57,7 @@ export function Ring({ value, size = 64, stroke = 7, label, className, dark }: {
   return (
     <div className={clsx('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className={dark ? 'stroke-white/15' : 'stroke-[#ececec]'} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className={dark ? 'stroke-white/15' : 'stroke-surface-3'} />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v)} className={clsx('transition-[stroke-dashoffset] duration-700', dark ? 'stroke-white' : 'stroke-foreground')} />
       </svg>
       <span className="absolute font-display text-[13px] font-semibold tabular-nums">{label ?? `${Math.round(v * 100)}%`}</span>
@@ -77,4 +77,28 @@ export function Empty({ title, text, children }: { title: string; text: string; 
 
 export function Spinner({ className }: { className?: string }) {
   return <span className={clsx('inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent', className)} aria-hidden />;
+}
+
+/** A row of pills where one is on. */
+export function Choice<T extends string | number>({ label, value, onChange, options, className }: { label: string; value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[]; className?: string }) {
+  return (
+    <div role="group" aria-label={label} className={clsx('flex flex-wrap gap-2', className)}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)} className={clsx('rounded-full px-4 py-2 text-[14px] transition', v === value ? 'bg-ink text-background' : 'bg-surface-2 text-mist hover:text-ink')}>{text}</button>
+      ))}
+    </div>
+  );
+}
+
+export const field = 'w-full rounded-2xl border border-line bg-surface px-4 py-3 text-[15px] text-ink outline-none focus:border-ink/40';
+export const select = 'h-10 max-w-full rounded-full border border-line bg-surface px-3.5 text-[13px] text-ink outline-none focus:border-ink/40';
+
+export function StatTile({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
+  return (
+    <Card className="p-4 sm:p-5">
+      <p className="text-[12.5px] text-muted-foreground">{label}</p>
+      <p className="mt-2 font-display text-[28px] leading-none font-semibold tracking-[-0.04em] sm:text-[32px]">{value}</p>
+      {note ? <p className="mt-2 text-[12px] leading-snug text-muted-foreground">{note}</p> : null}
+    </Card>
+  );
 }

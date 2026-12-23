@@ -43,7 +43,7 @@ export default function Method() {
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {RULES.map((x, i) => (
-          <article key={x.t} className={i === RULES.length - 1 ? 'flex flex-col rounded-[24px] bg-ink p-6 text-white sm:col-span-2 lg:col-span-1' : 'flex flex-col rounded-[24px] border border-line bg-surface p-6'}>
+          <article key={x.t} className={i === RULES.length - 1 ? 'flex flex-col rounded-[24px] bg-ink p-6 text-background sm:col-span-2 lg:col-span-1' : 'flex flex-col rounded-[24px] border border-line bg-surface p-6'}>
             <p className="font-mono text-[13px] text-muted-foreground tabular-nums">{String(i + 1).padStart(2, '0')}</p>
             <h2 className="mt-1 text-[18px] font-semibold tracking-[-0.025em]">{x.t}</h2>
             <p className={i === RULES.length - 1 ? 'mt-2 font-display text-[19px] leading-snug font-semibold tracking-[-0.02em]' : 'mt-2 font-display text-[17px] leading-snug font-medium tracking-[-0.015em]'}>{x.r}</p>

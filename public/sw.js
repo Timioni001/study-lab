@@ -2,7 +2,7 @@
 // so the only thing to keep is the app itself: its pages and their scripts.
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'v1';
 const CACHE = `studylab-${VERSION}`;
-const PAGES = ['/', '/review', '/settings', '/method'];
+const PAGES = ['/', '/review', '/plan', '/progress', '/settings', '/method'];
 
 async function precache() {
   const cache = await caches.open(CACHE);

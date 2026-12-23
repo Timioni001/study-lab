@@ -74,6 +74,13 @@ function lastDay(s: Srs): string {
   return s.last ? today(new Date(s.last)) : addDays(s.due, -(s.interval || 0));
 }
 
+/** Chance of recalling a card on a given day if it is not reviewed before then. New cards count as unknown. */
+export function recallOn(card: Card, day: string): number {
+  const m = memory(card.srs);
+  if (card.srs.state === 'new' || !m) return 0;
+  return retrievability(daysBetween(lastDay(card.srs), day), m.st);
+}
+
 /** Apply one answer. Cards that miss, or are still being learned, come back in the same session. */
 export function answer(srs: Srs, q: Grade, opts: { day?: string; examDate?: string; retention?: number } = {}): Outcome {
   const day = opts.day ?? today();
@@ -130,7 +137,7 @@ export function answer(srs: Srs, q: Grade, opts: { day?: string; examDate?: stri
 }
 
 export function isDue(card: Card, day = today()): boolean {
-  return card.srs.state !== 'new' && card.srs.due <= day;
+  return !card.suspended && card.srs.state !== 'new' && card.srs.due <= day;
 }
 
 /** Interleave: take cards round robin across notebooks and topics so similar items are mixed (rule 09). */
@@ -158,11 +165,11 @@ export function accuracyAdvice(acc: number, n: number): { tone: 'low' | 'ok' | '
   return { tone: 'ok', text: 'Close to the 85% target. Hard but winnable is the goal.' };
 }
 
-/** Correct-answer probability a card is likely to have today, for a rough forecast. */
+/** Cards that come due on each of the next days. Overdue cards count as today. */
 export function forecast(cards: Card[], days = 7, from = today()): number[] {
   const out = Array.from({ length: days }, () => 0);
   for (const c of cards) {
-    if (c.srs.state === 'new') continue;
+    if (c.srs.state === 'new' || c.suspended) continue;
     const d = Math.max(0, daysBetween(from, c.srs.due));
     if (d < days) out[d] += 1;
   }

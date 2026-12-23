@@ -8,11 +8,23 @@ It is built on the guide **How to learn any skill faster and forget less** by [@
 
 - **Sources:** PDFs (read in your browser with PDF.js), text and Markdown files, pasted notes, and Wikipedia articles.
 - **Study guide:** overview, key points, concepts, sections, "why" questions and the ideas that are easy to confuse. It can read itself aloud.
-- **Flashcards:** question, fill the gap and why cards. Type your answer before you flip and it is checked for you. Export to Anki as CSV.
-- **Practice test:** mixed multiple choice and short answer, with the reason behind each answer. Missed questions become cards.
+- **Flashcards:** question, fill the gap and why cards. Type your answer before you flip and it is checked for you. Import from Anki, export as CSV. Search, filter and sort them, and flag, pause, reset, retopic or delete many at once.
+- **Practice test:** 5 to 20 questions from your sources or your cards, multiple choice, written or mixed. Get answers as you go or at the end like an exam, with an optional time limit. Every result is kept, and missed questions become cards.
 - **Blank page recall:** write what you remember, see which key points you covered, turn the misses into cards.
 - **Ask:** questions answered from your sources only, with the passages cited.
+- **Notes:** write in your own words with Markdown. A note can become a source for new cards and tests, and selected text in a note or source becomes a card.
 - **References:** Wikipedia summaries for each key concept and research papers from OpenAlex (Crossref as a backup).
+
+And across your whole library:
+
+- **Review:** undo, flag, edit or pause a card without leaving the session.
+- **Practice:** drill the hardest cards, flagged cards or everything, without moving your review dates.
+- **Plan:** set exam dates and see how many new cards to start each day, how much you would recall on the day if you stopped now, and a calendar of what is due. Exam dates export to any calendar app.
+- **Progress:** how much you remember by week against your target, a 26 week activity map, reviews coming up, card stages and the cards you miss most.
+- **Library:** subjects, pins, an archive and sorting.
+- **Search:** Ctrl K or Cmd K finds notebooks, cards, notes and source text, and runs actions.
+- **Focus timer:** 15, 25 or 50 minute blocks with breaks.
+- **Light and dark** themes, and it installs as an app that reviews offline.
 
 ## The method in the app
 
@@ -26,7 +38,7 @@ It is built on the guide **How to learn any skill faster and forget less** by [@
 | Aim for about 85% correct | Each session shows your first try score against an 85% mark |
 | Judge by a test taken days later | Scores come from first tries, not from how a session felt |
 
-The scheduler lives in `lib/srs.ts` and is tested in `lib/srs.test.ts`.
+The scheduler lives in `lib/srs.ts` and is tested in `lib/srs.test.ts`. Session building, statistics, exam planning, tests from cards and search are plain functions in `lib/`, tested in `lib/study.test.ts`.
 
 ## AI is optional
 
@@ -45,7 +57,7 @@ People using the site can also paste their own key in Settings. It stays in thei
 
 ## Privacy
 
-Notebooks, cards and review history are stored in your browser (IndexedDB). Back them up or move them from Settings. Text only leaves the device when you use AI (sent to the provider you chose) or look up references (search terms sent to Wikipedia and OpenAlex).
+Notebooks, cards, notes, tests and review history are stored in your browser (IndexedDB). Back them up or move them from Settings. Text only leaves the device when you use AI (sent to the provider you chose) or look up references (search terms sent to Wikipedia and OpenAlex).
 
 ## Run it
 
@@ -56,7 +68,7 @@ npm run dev
 ```
 
 ```bash
-npm test         # scheduler tests
+npm test         # unit tests
 npm run build    # production build
 ```
 

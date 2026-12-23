@@ -15,7 +15,7 @@ function Cited({ text, onCite }: { text: string; onCite: (n: number) => void }) 
     <>
       {parts.map((p, i) => {
         const m = p.match(/^\[(\d+)\]$/);
-        return m ? <button key={i} onClick={() => onCite(Number(m[1]))} className="mx-0.5 inline-grid size-[18px] place-items-center rounded-full bg-ink align-[2px] text-[10.5px] font-semibold text-white">{m[1]}</button> : <Fragment key={i}>{p}</Fragment>;
+        return m ? <button key={i} onClick={() => onCite(Number(m[1]))} className="mx-0.5 inline-grid size-[18px] place-items-center rounded-full bg-ink align-[2px] text-[10.5px] font-semibold text-background">{m[1]}</button> : <Fragment key={i}>{p}</Fragment>;
       })}
     </>
   );
@@ -53,7 +53,7 @@ export function AskView({ nb }: { nb: Notebook }) {
         <div className="space-y-5">
           {turns.map((t, i) => (
             <div key={i} className="space-y-3">
-              <div className="flex justify-end"><p className="max-w-[85%] rounded-[20px] rounded-br-md bg-ink px-4 py-2.5 text-[14.5px] text-white">{t.q}</p></div>
+              <div className="flex justify-end"><p className="max-w-[85%] rounded-[20px] rounded-br-md bg-ink px-4 py-2.5 text-[14.5px] text-background">{t.q}</p></div>
               {t.a ? (
                 <Card className="p-5">
                   <p className="text-[15px] leading-relaxed"><Cited text={t.a.answer} onCite={(n) => setOpen(`${i}:${n}`)} /></p>
@@ -85,7 +85,7 @@ export function AskView({ nb }: { nb: Notebook }) {
       )}
       <form onSubmit={(e) => { e.preventDefault(); ask(q); }} className="sticky bottom-24 mt-6 flex items-center gap-2 rounded-full border border-line focus-within:border-foreground/40 bg-surface/90 p-1.5 pl-5 shadow-[0_12px_32px_-14px_rgba(11,11,12,.3)] backdrop-blur-xl md:bottom-6">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your sources" className="flex-1 bg-transparent text-[15px] outline-none focus-visible:outline-none" aria-label="Question" />
-        <button type="submit" disabled={!q.trim() || busy} className="bg-foreground text-white grid size-10 place-items-center rounded-full disabled:opacity-40" aria-label="Ask">{busy ? <Spinner /> : <ArrowUp className="size-4" />}</button>
+        <button type="submit" disabled={!q.trim() || busy} className="bg-foreground text-background grid size-10 place-items-center rounded-full disabled:opacity-40" aria-label="Ask">{busy ? <Spinner /> : <ArrowUp className="size-4" />}</button>
       </form>
     </div>
   );
