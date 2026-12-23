@@ -42,6 +42,8 @@ export function Footer() {
               <ul className="mt-3 space-y-2.5">
                 <li><Link className="text-white/85 hover:text-white" href="/">Library</Link></li>
                 <li><Link className="text-white/85 hover:text-white" href="/review">Review</Link></li>
+                <li><Link className="text-white/85 hover:text-white" href="/plan">Plan</Link></li>
+                <li><Link className="text-white/85 hover:text-white" href="/progress">Progress</Link></li>
                 <li><Link className="text-white/85 hover:text-white" href="/method">The method</Link></li>
                 <li><a className="inline-flex items-center gap-1 text-white/85 hover:text-white" href={AUTHOR.repo} target="_blank" rel="noreferrer">Source code <ArrowUpRight className="size-3.5" /></a></li>
               </ul>
@@ -52,7 +54,7 @@ export function Footer() {
                 {SOCIAL.map((s) => (
                   <li key={s.label}>
                     <a href={s.href} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2.5 text-white/85 hover:text-white">
-                      <span className="grid size-8 place-items-center rounded-full border border-white/15 bg-white/5 transition-colors group-hover:bg-white group-hover:text-foreground"><s.icon className="size-3.5" /></span>
+                      <span className="grid size-8 place-items-center rounded-full border border-white/15 bg-white/5 transition-colors group-hover:bg-white group-hover:text-black"><s.icon className="size-3.5" /></span>
                       {s.label}
                     </a>
                   </li>

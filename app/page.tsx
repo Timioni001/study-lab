@@ -1,15 +1,17 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { ArrowRight, ArrowUpRight, BookOpenText, BrainCircuit, CalendarClock, FileText, Flame, MessageSquareQuote, Plus, Search, Shuffle, Target } from 'lucide-react';
+import { Archive, ArrowRight, ArrowUpRight, BookOpenText, BrainCircuit, CalendarClock, Dumbbell, FileText, Flame, Pin, Plus, Search, Shuffle, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Ring } from '@/components/ui';
+import { Choice, Ring, select } from '@/components/ui';
+import { Practice } from '@/components/Practice';
+import { newLeft } from '@/lib/session';
 import { useSampleNotebook } from '@/components/NewNotebook';
 import { openNewNotebook } from '@/components/Nav';
-import { useAllCards, useLog, useNotebooks } from '@/components/hooks';
-import { forecast, isDue, TARGET_ACCURACY, today } from '@/lib/srs';
+import { useAllCards, useLog, useNotebooks, useSettings } from '@/components/hooks';
+import { daysBetween, forecast, isDue, TARGET_ACCURACY, today } from '@/lib/srs';
 import { streak } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import type { Card as CardT, Notebook, ReviewLog } from '@/lib/types';
@@ -122,7 +124,7 @@ function Preview() {
           <div>
             <p className="font-display text-[34px] font-semibold tracking-[-0.04em]">16/20 <span className="text-[18px] text-muted-foreground">cards</span></p>
             <p className="mt-1 text-[13px] text-muted-foreground">Right on the first try: 84%</p>
-            <span className="mt-4 inline-flex h-9 items-center rounded-full bg-foreground px-4 text-[13px] font-medium text-white">Review</span>
+            <span className="mt-4 inline-flex h-9 items-center rounded-full bg-foreground px-4 text-[13px] font-medium text-background">Review</span>
           </div>
           <div className="flex flex-col gap-3"><Ring value={0.8} size={62} /><Ring value={0.84} size={62} /></div>
         </div>
@@ -140,12 +142,18 @@ function Preview() {
 
 /* ---------------- Returning ---------------- */
 
+const ARCHIVE = '\u0000archive';
+
 function Dashboard({ notebooks, cards }: { notebooks: Notebook[]; cards: CardT[] }) {
   const log = useLog() ?? [];
+  const settings = useSettings();
   const [q, setQ] = useState('');
+  const [sort, setSort] = useState<'recent' | 'az' | 'due' | 'date'>('recent');
+  const [group, setGroup] = useState('');
+  const [practice, setPractice] = useState(false);
   const d = today();
   const due = cards.filter((c) => isDue(c, d)).length;
-  const fresh = cards.filter((c) => c.srs.state === 'new').length;
+  const fresh = Math.min(cards.filter((c) => c.srs.state === 'new' && !c.suspended).length, newLeft(log, settings?.newPerDay ?? 20));
   const learned = cards.filter((c) => c.srs.state === 'review').length;
   const doneToday = log.filter((l) => l.firstTry && today(new Date(l.at)) === d).length;
   const week = log.filter((l) => l.firstTry && l.at > Date.now() - 7 * 86400000);
@@ -153,8 +161,22 @@ function Dashboard({ notebooks, cards }: { notebooks: Notebook[]; cards: CardT[]
   const fc = useMemo(() => forecast(cards, 7), [cards]);
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const shown = notebooks.filter((n) => n.title.toLowerCase().includes(q.toLowerCase()));
-  const goal = doneToday + due + Math.min(fresh, 20);
+  const goal = doneToday + due + fresh;
+  const live = notebooks.filter((n) => !n.archived);
+  const subjects = [...new Set(live.map((n) => n.subject).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b));
+  const archived = notebooks.length - live.length;
+  // A subject can lose its last notebook while it is picked. Fall back to all.
+  const where = group === ARCHIVE ? (archived ? ARCHIVE : '') : subjects.includes(group) ? group : '';
+  const dueIn = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of cards) if (isDue(c, d)) m.set(c.notebookId, (m.get(c.notebookId) ?? 0) + 1);
+    return m;
+  }, [cards, d]);
+  const shown = notebooks
+    .filter((n) => (where === ARCHIVE ? n.archived : !n.archived && (!where || n.subject === where)) && n.title.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned)
+      || (sort === 'az' ? a.title.localeCompare(b.title) : sort === 'due' ? (dueIn.get(b.id) ?? 0) - (dueIn.get(a.id) ?? 0) : sort === 'date' ? (a.examDate ?? '9').localeCompare(b.examDate ?? '9') : 0)
+      || b.updatedAt - a.updatedAt);
 
   return (
     <div className="rise">
@@ -172,9 +194,12 @@ function Dashboard({ notebooks, cards }: { notebooks: Notebook[]; cards: CardT[]
             <p className="text-[13px] text-muted-foreground">Today&apos;s goal</p>
             <p className="mt-1 font-display text-[38px] leading-none font-semibold tracking-[-0.045em] tabular-nums">{doneToday}/{Math.max(goal, doneToday)} <span className="text-[18px] text-muted-foreground">cards</span></p>
             <p className="mt-2.5 max-w-[240px] text-[13.5px] leading-snug text-muted-foreground">
-              {due ? `${due} due now. Review them first, the steepest loss comes first.` : fresh ? `Nothing due. ${Math.min(fresh, 20)} new cards are ready.` : 'All done for today. Come back tomorrow.'}
+              {due ? `${due} due now. Review them first, the steepest loss comes first.` : fresh ? `Nothing due. ${fresh} new card${fresh === 1 ? ' is' : 's are'} ready.` : 'All done for today. Come back tomorrow.'}
             </p>
-            <Button asChild className="mt-5"><Link href="/review">{due ? 'Start review' : fresh ? 'Learn new cards' : 'Open review'} <ArrowRight /></Link></Button>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {due || fresh ? <Button asChild><Link href="/review">{due ? 'Start review' : 'Learn new cards'} <ArrowRight /></Link></Button> : null}
+              {cards.length ? <Button variant="outline" onClick={() => setPractice(true)}><Dumbbell /> Practice</Button> : null}
+            </div>
           </div>
           <div className="flex flex-col gap-3">
             <div className="flex flex-col items-center gap-1"><Ring value={week.length ? acc : 0} size={78} label={week.length ? undefined : '–'} /><span className="text-[11px] text-muted-foreground">Accuracy</span></div>
@@ -192,17 +217,23 @@ function Dashboard({ notebooks, cards }: { notebooks: Notebook[]; cards: CardT[]
 
       <div className="mt-10 mb-4 flex items-end justify-between">
         <h2 className="font-display text-[24px] font-semibold tracking-[-0.035em]">Your notebooks</h2>
-        <Button variant="ghost" size="sm" onClick={openNewNotebook}><Plus /> New</Button>
+        <div className="flex items-center gap-2">
+          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort notebooks" className={select}><option value="recent">Recent</option><option value="due">Most due</option><option value="date">Exam date</option><option value="az">A to Z</option></select>
+          <Button variant="ghost" size="sm" className="max-sm:hidden" onClick={openNewNotebook}><Plus /> New</Button>
+        </div>
       </div>
+      {subjects.length || archived ? <Choice className="mb-4" label="Subject" value={where} onChange={setGroup} options={[['', 'All'], ...subjects.map((x) => [x, x] as const), ...(archived ? [[ARCHIVE, `Archived (${archived})`] as const] : [])]} /> : null}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((n) => <NotebookCard key={n.id} nb={n} cards={cards.filter((c) => c.notebookId === n.id)} />)}
-        {!q ? (
+        {!q && where !== ARCHIVE ? (
           <button onClick={openNewNotebook} className="dot-grid flex min-h-[168px] flex-col items-center justify-center gap-2 rounded-[28px] border border-dashed border-line-2 text-muted-foreground transition hover:border-foreground/40 hover:text-foreground">
-            <span className="grid size-11 place-items-center rounded-full bg-foreground text-white"><Plus className="size-5" /></span>
+            <span className="grid size-11 place-items-center rounded-full bg-foreground text-background"><Plus className="size-5" /></span>
             <span className="text-[14px] font-medium">New notebook</span>
           </button>
         ) : null}
       </div>
+      {q && !shown.length ? <p className="py-10 text-center text-[14px] text-muted-foreground">No notebook matches. Press Ctrl K to search inside cards, notes and sources.</p> : null}
+      <Practice open={practice} onClose={() => setPractice(false)} cards={cards} />
     </div>
   );
 }
@@ -242,18 +273,18 @@ function Activity({ log }: { log: ReviewLog[] }) {
         <Badge variant="muted">7 days</Badge>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-4 w-full" aria-label="Answers per day this week">
-        {pts.map(([x], i) => <line key={i} x1={x} x2={x} y1={8} y2={H - 14} stroke="#e9e9e9" strokeDasharray="2 4" />)}
-        <path d={path} fill="none" stroke="#0a0a0a" strokeWidth={2.5} strokeLinecap="round" />
+        {pts.map(([x], i) => <line key={i} x1={x} x2={x} y1={8} y2={H - 14} stroke="var(--color-border)" />)}
+        <path d={path} fill="none" stroke="var(--color-foreground)" strokeWidth={2.5} strokeLinecap="round" />
         {days[peak].n ? (
           <g>
-            <circle cx={pts[peak][0]} cy={pts[peak][1]} r={5} fill="#0a0a0a" stroke="#fff" strokeWidth={2} />
+            <circle cx={pts[peak][0]} cy={pts[peak][1]} r={5} fill="var(--color-foreground)" stroke="var(--color-card)" strokeWidth={2} />
             {(() => {
               const tx = Math.min(W - 24, Math.max(24, pts[peak][0]));
               const ty = pts[peak][1] - 34;
               return (
                 <g transform={`translate(${tx},${ty})`}>
-                  <rect x={-22} y={0} width={44} height={22} rx={8} fill="#0a0a0a" />
-                  <text y={15} textAnchor="middle" fill="#fff" fontSize={11} fontWeight={600}>{days[peak].n}</text>
+                  <rect x={-22} y={0} width={44} height={22} rx={8} fill="var(--color-foreground)" />
+                  <text y={15} textAnchor="middle" fill="var(--color-background)" fontSize={11} fontWeight={600}>{days[peak].n}</text>
                 </g>
               );
             })()}
@@ -273,12 +304,12 @@ function NotebookCard({ nb, cards }: { nb: Notebook; cards: CardT[] }) {
   return (
     <Link href={`/n/${nb.id}`} className={cn(panel, 'group flex min-h-[168px] flex-col p-5 transition hover:-translate-y-0.5')}>
       <div className="flex items-start justify-between gap-3">
-        <span className="grid size-10 place-items-center rounded-2xl bg-muted"><FileText className="size-[18px]" strokeWidth={1.8} /></span>
+        <span className="flex items-center gap-2"><span className="grid size-10 place-items-center rounded-2xl bg-muted">{nb.archived ? <Archive className="size-[18px]" strokeWidth={1.8} /> : nb.pinned ? <Pin className="size-[18px]" strokeWidth={1.8} aria-label="Pinned" /> : <FileText className="size-[18px]" strokeWidth={1.8} />}</span>{nb.subject ? <Badge variant="muted">{nb.subject}</Badge> : null}</span>
         <Ring value={cards.length ? learned / cards.length : 0} size={48} stroke={5} />
       </div>
       <h3 className="mt-4 line-clamp-2 font-display text-[18px] leading-snug font-semibold tracking-[-0.025em]">{nb.title}</h3>
       <div className="mt-auto flex items-center justify-between gap-2 pt-3">
-        <p className="text-[12.5px] text-muted-foreground">{nb.sources.length} source{nb.sources.length === 1 ? '' : 's'}{pages ? ` · ${pages} pages` : ''} · {cards.length} card{cards.length === 1 ? '' : 's'}</p>
+        <p className="text-[12.5px] text-muted-foreground">{nb.archived ? 'Out of reviews' : <>{nb.sources.length} source{nb.sources.length === 1 ? '' : 's'}{pages ? ` · ${pages} pages` : ''} · {cards.length} card{cards.length === 1 ? '' : 's'}{nb.examDate && nb.examDate >= d ? ` · ${daysBetween(d, nb.examDate)}d to exam` : ''}</>}</p>
         {due ? <Badge>{due} due</Badge> : <ArrowUpRight className="size-4 text-muted-foreground transition group-hover:text-foreground" />}
       </div>
     </Link>

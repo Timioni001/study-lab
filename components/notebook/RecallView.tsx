@@ -46,7 +46,7 @@ export function RecallView({ nb }: { nb: Notebook }) {
           <ul className="mt-3 space-y-2.5">
             {points.map((p, i) => (
               <li key={i} className={clsx('flex gap-3 text-[14px] leading-snug', !res.covered[i] && 'text-mist')}>
-                <span className={clsx('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full', res.covered[i] ? 'bg-foreground text-white' : 'bg-muted text-foreground')}>{res.covered[i] ? <Check className="size-3" /> : <X className="size-3" />}</span>
+                <span className={clsx('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full', res.covered[i] ? 'bg-foreground text-background' : 'bg-muted text-foreground')}>{res.covered[i] ? <Check className="size-3" /> : <X className="size-3" />}</span>
                 {p}
               </li>
             ))}

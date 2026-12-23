@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import '@fontsource-variable/outfit/wght.css';
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /* Black and white. A light grey page, white cards, black ink. No other hue.
    shadcn/ui token names first, then the app's own names mapped onto the same values. */
@@ -41,17 +42,50 @@
 }
 
 :root { color-scheme: light; }
+/* Dark: the same names with the page dark and the ink light. Text on ink uses text-background, so it flips too. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-background: #0e0e0e;
+  --color-foreground: #f2f2f2;
+  --color-card: #181818;
+  --color-card-foreground: #f2f2f2;
+  --color-popover: #1d1d1d;
+  --color-popover-foreground: #f2f2f2;
+  --color-primary: #f2f2f2;
+  --color-primary-foreground: #0e0e0e;
+  --color-secondary: #282828;
+  --color-secondary-foreground: #f2f2f2;
+  --color-muted: #242424;
+  --color-muted-foreground: #a3a3a3;
+  --color-accent: #262626;
+  --color-accent-foreground: #f2f2f2;
+  --color-destructive: #f2f2f2;
+  --color-border: #2b2b2b;
+  --color-input: #333333;
+  --color-ring: #f2f2f2;
+  --color-canvas: #0e0e0e;
+  --color-surface: #181818;
+  --color-surface-2: #222222;
+  --color-surface-3: #333333;
+  --color-line: #2b2b2b;
+  --color-line-2: #444444;
+  --color-fog: #8f8f8f;
+  --color-mist: #b0b0b0;
+  --color-ink: #f2f2f2;
+}
+:root[data-theme='dark'] .scan { background: #181818; }
 html { background: var(--color-background); color: var(--color-foreground); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; -webkit-tap-highlight-color: transparent; }
 body { font-family: var(--font-sans); font-feature-settings: 'ss01', 'cv11'; }
 h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.03em; text-wrap: balance; }
-::selection { background: #0a0a0a; color: #fff; }
-*, ::before, ::after { border-color: var(--color-border); }
-:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
+::selection { background: var(--color-foreground); color: var(--color-background); }
+/* In the base layer, so border colour utilities can override it. */
+@layer base { *, ::before, ::after { border-color: var(--color-border); } }
+@layer base { :focus-visible { outline: 2px solid var(--color-foreground); outline-offset: 2px; } }
 button, [role='button'] { cursor: pointer; }
 .num { font-variant-numeric: tabular-nums; }
 
 /* Fine dots, like a sheet of graph paper. */
-.dot-grid { background-image: radial-gradient(rgb(0 0 0 / .07) 1px, transparent 1.2px); background-size: 20px 20px; }
+.dot-grid { background-image: radial-gradient(color-mix(in srgb, var(--color-foreground) 8%, transparent) 1px, transparent 1.2px); background-size: 20px 20px; }
 /* A black panel with vertical scan lines and grain, after the mono texture references. */
 .scan { position: relative; isolation: isolate; overflow: hidden; background: #0a0a0a; color: #fff; }
 .scan::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: .5;
@@ -73,7 +107,7 @@ button, [role='button'] { cursor: pointer; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .5s var(--ease-out-expo) both; }
 @keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
-.skeleton { background: linear-gradient(90deg, #ececec, #e2e2e2, #ececec); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+.skeleton { background: linear-gradient(90deg, var(--color-muted), var(--color-surface-3), var(--color-muted)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 .prose-study p { line-height: 1.65; }
 .prose-study li { line-height: 1.55; }
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }

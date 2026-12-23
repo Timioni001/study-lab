@@ -37,11 +37,11 @@ SOURCES:
 ${text}`,
   }),
 
-  quiz: (text: string, title: string, n: number) => ({
+  quiz: (text: string, title: string, n: number, only?: 'mcq' | 'short') => ({
     system: BASE,
     user: `Write a ${n} question practice test for "${title}" from the sources below.
 Rules:
-- About two thirds "mcq" with 4 options and one third "short" (answer in a few words).
+- ${only === 'mcq' ? 'Every question is "mcq" with 4 options.' : only === 'short' ? 'Every question is "short" (answer in a few words).' : 'About two thirds "mcq" with 4 options and one third "short" (answer in a few words).'}
 - Wrong options must be plausible ideas from the same material that are easy to confuse.
 - Mix topics; do not group questions by topic.
 - "why" explains the right answer in one or two sentences, pointing to what in the source makes it right.

@@ -1,5 +1,5 @@
 'use client';
-import type { Card, Notebook, Quiz, QuizItem, StudyGuide, Engine, References } from './types';
+import type { Card, Notebook, Quiz, QuizItem, QuizKind, StudyGuide, Engine, References } from './types';
 import { getSettings, uid } from './store';
 import { chunk, localCards, localGuide, localQuiz, matchScore, recallCoverage, retrieve, sample, type Chunk, type NewCard } from './local';
 
@@ -77,17 +77,17 @@ export function generateCards(nb: Notebook, existing: Card[], n = 20): Promise<R
   }, () => localCards(text, n));
 }
 
-export function generateQuiz(nb: Notebook, n = 10): Promise<Result<Quiz>> {
+export function generateQuiz(nb: Notebook, n = 10, only?: QuizKind): Promise<Result<Quiz>> {
   const text = corpus(nb);
-  return withFallback(async () => {
-    const r = await call<{ items?: QuizItem[] }>({ kind: 'quiz', title: nb.title, text: forAi(text), n });
+  return withFallback<Quiz>(async () => {
+    const r = await call<{ items?: QuizItem[] }>({ kind: 'quiz', title: nb.title, text: forAi(text), n, only });
     const items = arr<QuizItem>(r.items).filter((i) => i?.q && i?.answer).map((i) => {
       const options = i.kind === 'mcq' ? arr<string>(i.options).map(str).filter(Boolean) : undefined;
       const mcq = i.kind === 'mcq' && options && options.length >= 2 && options.includes(str(i.answer));
       return { id: uid(), kind: mcq ? 'mcq' as const : 'short' as const, q: str(i.q), options: mcq ? options : undefined, answer: str(i.answer), why: str(i.why), topic: str(i.topic) || undefined };
     });
     return { items, createdAt: Date.now(), engine: 'ai' as const };
-  }, () => localQuiz(text, n));
+  }, () => localQuiz(text, n, only));
 }
 
 export interface Answer { answer: string; followUp?: string; passages: Chunk[] }

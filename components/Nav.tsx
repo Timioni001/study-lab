@@ -2,18 +2,22 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { BookOpen, House, Layers, Plus, Settings2 } from 'lucide-react';
+import { CalendarDays, ChartNoAxesColumn, House, Layers, Plus, Search, Settings2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Logo } from './Logo';
 import { useDueCount } from './hooks';
 import { NewNotebook } from './NewNotebook';
 import { Button } from './ui/button';
+import { Command, openCommand } from './Command';
+import { FocusTimer } from './FocusTimer';
+
+const ICON_BUTTON = 'grid h-9 min-w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
 
 const LINKS = [
   { href: '/', label: 'Library', icon: House },
   { href: '/review', label: 'Review', icon: Layers },
-  { href: '/method', label: 'Method', icon: BookOpen },
-  { href: '/settings', label: 'Settings', icon: Settings2 },
+  { href: '/plan', label: 'Plan', icon: CalendarDays },
+  { href: '/progress', label: 'Progress', icon: ChartNoAxesColumn },
 ];
 
 const active = (path: string | null, href: string) => (href === '/' ? path === '/' || path?.startsWith('/n/') : path?.startsWith(href));
@@ -41,15 +45,18 @@ export function Nav() {
           <Logo />
           <div className="mx-auto hidden items-center gap-1 rounded-full border border-border/80 bg-card p-1 shadow-[0_1px_2px_rgb(0_0_0/.04)] md:flex">
             {LINKS.map((l) => (
-              <Link key={l.href} href={l.href} className={cn('flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13.5px] font-medium transition-colors', active(path, l.href) ? 'bg-foreground text-white' : 'text-muted-foreground hover:text-foreground')}>
+              <Link key={l.href} href={l.href} className={cn('flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13.5px] font-medium transition-colors', active(path, l.href) ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground')}>
                 {l.label}
-                {l.href === '/review' && due > 0 ? <span className={cn('rounded-full px-1.5 text-[10.5px] font-semibold tabular-nums', active(path, l.href) ? 'bg-white text-foreground' : 'bg-foreground text-white')}>{due}</span> : null}
+                {l.href === '/review' && due > 0 ? <span className={cn('rounded-full px-1.5 text-[10.5px] font-semibold tabular-nums', active(path, l.href) ? 'bg-background text-foreground' : 'bg-foreground text-background')}>{due}</span> : null}
               </Link>
             ))}
           </div>
-          <div className="ml-auto flex items-center gap-2 md:ml-0">
-            <Button variant="outline" size="sm" className="hidden md:inline-flex" onClick={() => setOpen(true)}><Plus /> New</Button>
-            <Button asChild size="sm"><Link href="/review">{due ? `Review ${due}` : 'Review'}</Link></Button>
+          <div className="ml-auto flex items-center gap-0.5 md:ml-0">
+            <button onClick={openCommand} className={ICON_BUTTON} aria-label="Search" title="Search (Ctrl K)"><Search className="size-[18px]" /></button>
+            <FocusTimer className={ICON_BUTTON} />
+            <Link href="/settings" className={cn(ICON_BUTTON, 'mr-1.5', active(path, '/settings') && 'bg-accent text-foreground')} aria-label="Settings"><Settings2 className="size-[18px]" /></Link>
+            <Button variant="outline" size="sm" className="mr-1.5 hidden lg:inline-flex" onClick={() => setOpen(true)}><Plus /> New</Button>
+            <Button asChild size="sm" className="max-sm:hidden"><Link href="/review">{due ? `Review ${due}` : 'Review'}</Link></Button>
           </div>
         </nav>
       </header>
@@ -60,7 +67,7 @@ export function Nav() {
           <div className="grid grid-cols-5 items-end">
             {LINKS.slice(0, 2).map((l) => <Tab key={l.href} {...l} on={!!active(path, l.href)} badge={l.href === '/review' ? due : 0} />)}
             <div className="flex justify-center">
-              <button onClick={() => setOpen(true)} aria-label="New notebook" className="-mt-7 mb-2 grid size-14 place-items-center rounded-full bg-foreground text-white shadow-[0_0_0_6px_var(--color-background),0_12px_24px_-8px_rgb(0_0_0/.5)] transition-transform active:scale-95">
+              <button onClick={() => setOpen(true)} aria-label="New notebook" className="-mt-7 mb-2 grid size-14 place-items-center rounded-full bg-foreground text-background shadow-[0_0_0_6px_var(--color-background),0_12px_24px_-8px_rgb(0_0_0/.5)] transition-transform active:scale-95">
                 <Plus className="size-6" strokeWidth={2.4} />
               </button>
             </div>
@@ -68,6 +75,7 @@ export function Nav() {
           </div>
         </div>
       </nav>
+      <Command />
       <NewNotebook open={open} onClose={() => setOpen(false)} />
     </>
   );
@@ -79,7 +87,7 @@ function Tab({ href, label, icon: Icon, on, badge }: { href: string; label: stri
       <Icon className="size-[22px]" strokeWidth={on ? 2.2 : 1.7} />
       {label}
       {on ? <span className="absolute top-1 size-1 rounded-full bg-foreground" /> : null}
-      {badge > 0 ? <span className="absolute top-1.5 left-1/2 ml-2 rounded-full bg-foreground px-1.5 text-[10px] font-semibold text-white tabular-nums">{badge}</span> : null}
+      {badge > 0 ? <span className="absolute top-1.5 left-1/2 ml-2 rounded-full bg-foreground px-1.5 text-[10px] font-semibold text-background tabular-nums">{badge}</span> : null}
     </Link>
   );
 }

@@ -36,7 +36,7 @@ export interface QuizItem {
   why: string;
   topic?: string;
 }
-export interface Quiz { items: QuizItem[]; createdAt: number; engine: Engine }
+export interface Quiz { items: QuizItem[]; createdAt: number; engine: Engine; from?: 'sources' | 'cards' }
 
 export interface WikiRef { title: string; description?: string; extract: string; url: string; thumbnail?: string; query: string }
 export interface PaperRef { title: string; authors: string; year?: number; venue?: string; cites?: number; url: string; openAccess?: string; query: string }
@@ -56,7 +56,29 @@ export interface Notebook {
   refs?: References;
   /** Days you need this by. Sets the review gap (guide rule 06). */
   examDate?: string;
+  /** Groups notebooks in the library, for example "Biology". */
+  subject?: string;
+  pinned?: boolean;
+  /** Archived notebooks keep their cards but stay out of reviews and counts. */
+  archived?: boolean;
 }
+
+export interface Note { id: string; title: string; body: string; createdAt: number; updatedAt: number }
+
+/** One finished practice test. */
+export interface TestAttempt {
+  id: string;
+  notebookId: string;
+  at: number;
+  right: number;
+  total: number;
+  ms: number;
+  exam: boolean;
+  from: 'sources' | 'cards';
+}
+
+/** One finished focus block. The id is its start time, so two open tabs cannot save it twice. */
+export interface FocusSession { id: string; at: number; minutes: number }
 
 export type CardType = 'qa' | 'cloze' | 'why';
 export type CardState = 'new' | 'learning' | 'review' | 'relearning';
@@ -87,9 +109,19 @@ export interface Card {
   topic?: string;
   createdAt: number;
   srs: Srs;
+  flagged?: boolean;
+  /** Paused cards stay in the notebook but never come up for review. */
+  suspended?: boolean;
 }
 
-export interface ReviewLog { at: number; cardId: string; notebookId: string; correct: boolean; grade: Grade; firstTry: boolean }
+export interface ReviewLog { at: number; cardId: string; notebookId: string; correct: boolean; grade: Grade; firstTry: boolean;
+  /** Where the card was in its schedule before this answer. Missing on older entries. */
+  state?: CardState;
+  /** Time spent on the card, capped so a break does not count as study. */
+  ms?: number;
+  /** Answered in a practice session, which leaves the schedule alone. */
+  practice?: boolean;
+}
 
 /** Answer quality: 0 again, 3 hard, 4 good, 5 easy. */
 export type Grade = 0 | 3 | 4 | 5;
